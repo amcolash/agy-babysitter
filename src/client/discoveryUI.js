@@ -368,6 +368,14 @@ export function initDiscoveryUI() {
       if (res) {
         connectToLocalTarget(res.hostPort);
       } else {
+        // If on HTTPS, the browser strictly blocks mixed-content probing to http:// LAN IPs.
+        // Direct top-level navigation to http:// is permitted, so navigate directly.
+        if (window.location.protocol === 'https:' && (val.includes('.') || val.includes('localhost'))) {
+          const target = val.includes(':') ? val : `${val}:${SCAN_PORT}`;
+          showToast(`Direct probe blocked by browser HTTPS. Navigating to http://${target}...`, 'info');
+          connectToLocalTarget(target);
+          return;
+        }
         showToast(`Could not reach agy-babysitter at ${val}`, 'error');
       }
     });

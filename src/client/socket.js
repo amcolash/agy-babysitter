@@ -41,12 +41,12 @@ function stopHeartbeat() {
   }
 }
 
-// Attach click listeners to all reload buttons (Shift+Click triggers SW & cache wipe)
+// Attach click listeners to all reload buttons (Shift+Click or disconnected triggers SW & cache wipe)
 document.querySelectorAll('.btn-status-reload, #btn-status-reload').forEach((btn) => {
-  btn.addEventListener('click', (e) => {
+  btn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (e.shiftKey) {
-      clearAppCacheAndReload();
+    if (e.shiftKey || !isSocketConnected()) {
+      await clearAppCacheAndReload();
     } else {
       window.location.reload();
     }
@@ -54,13 +54,11 @@ document.querySelectorAll('.btn-status-reload, #btn-status-reload').forEach((btn
 });
 
 if (btnRetryConnection) {
-  btnRetryConnection.addEventListener('click', (e) => {
+  btnRetryConnection.addEventListener('click', async (e) => {
     e.preventDefault();
-    if (e.shiftKey) {
-      clearAppCacheAndReload();
-    } else {
-      window.location.reload();
-    }
+    // When manually clicking Refresh from the Disconnected overlay, always clear SW and cache
+    // so mobile users aren't trapped by cached PWA shells when re-authenticating with Cloudflare
+    await clearAppCacheAndReload();
   });
 }
 
@@ -204,6 +202,47 @@ export function disconnectTerminal() {
   hideDisconnectedOverlay();
 }
 
+let consecutiveDisconnectCount = 0;
+let isProbingAuth = false;
+
+/**
+ * Actively probes HTTP API to detect Cloudflare Access session expiration,
+ * auth challenges, or server online status while WebSocket is down.
+ */
+async function checkAuthOrServerStatus() {
+  if (isProbingAuth) return;
+  isProbingAuth = true;
+  try {
+    const res = await fetch('/api/sessions', { cache: 'no-store', credentials: 'include' });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.redirected && (
+      res.url.includes('cloudflareaccess.com') ||
+      res.url.includes('/cdn-cgi/access/') ||
+      res.url.includes('login') ||
+      res.url.includes('auth') ||
+      res.url.includes('sso')
+    )) {
+      console.log('[Auth] Detected auth redirect during reconnection, navigating to login...', res.url);
+      window.location.href = res.url;
+      return;
+    }
+    if (res.status === 401 || res.status === 403) {
+      console.warn(`[Auth] HTTP ${res.status} received during reconnection. Clearing cache and redirecting to login...`);
+      await clearAppCacheAndReload();
+      return;
+    }
+    if (contentType.includes('text/html')) {
+      console.warn('[Auth] Received HTML from API during reconnection, likely Cloudflare auth challenge. Clearing cache and redirecting...');
+      await clearAppCacheAndReload();
+      return;
+    }
+  } catch (err) {
+    // Network offline or server unreachable; handled by standard retry timer
+  } finally {
+    isProbingAuth = false;
+  }
+}
+
 export function startPollingServerOnline() {
   if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
     checkAndAutoConnectLocalhost();
@@ -219,11 +258,27 @@ export function startPollingServerOnline() {
     try {
       const res = await fetch('/api/sessions', { cache: 'no-store', credentials: 'include' });
       // If redirected to an auth login page (e.g. Cloudflare Access), navigate to login
-      if (res.redirected && (res.url.includes('cloudflareaccess.com') || res.url.includes('login'))) {
+      if (res.redirected && (
+        res.url.includes('cloudflareaccess.com') ||
+        res.url.includes('/cdn-cgi/access/') ||
+        res.url.includes('login') ||
+        res.url.includes('auth') ||
+        res.url.includes('sso')
+      )) {
         window.location.href = res.url;
         return;
       }
+      if (res.status === 401 || res.status === 403) {
+        console.warn(`[Recovery] Auth required (${res.status}), clearing cache and redirecting to login...`);
+        await clearAppCacheAndReload();
+        return;
+      }
       const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('text/html')) {
+        console.warn('[Recovery] Received HTML from API, likely auth challenge. Clearing cache and redirecting...');
+        await clearAppCacheAndReload();
+        return;
+      }
       if (res.ok && contentType.includes('application/json')) {
         console.log('[Recovery] Server is back online, reloading page...');
         window.location.reload();
@@ -266,6 +321,12 @@ export function scheduleReconnect(sessionName) {
   if (reconnectTimer) return;
   const targetSession = sessionName || currentSession;
 
+  consecutiveDisconnectCount++;
+  // If disconnected for multiple attempts, actively check if Cloudflare Access session expired
+  if (consecutiveDisconnectCount >= 2) {
+    checkAuthOrServerStatus();
+  }
+
   if (isServerUpdating) {
     updateStatus('connecting', 'Reconnecting...');
     scheduleDisconnectedOverlay('Server Updating...', 'The server is applying updates and restarting. Reconnecting automatically...', 5000);
@@ -276,6 +337,11 @@ export function scheduleReconnect(sessionName) {
   updateStatus('connecting', targetSession ? `Reconnecting (${targetSession})...` : 'Reconnecting...');
   // Delay full screen overlay for 5 seconds so brief server restarts happen completely seamlessly without flashing
   scheduleDisconnectedOverlay('Connecting to Server...', 'Looks like you are disconnected from the server. Attempting to reconnect...', 5000);
+
+  // If disconnected for more than 5 attempts, also start background polling for online/auth recovery
+  if (consecutiveDisconnectCount >= 5) {
+    startPollingServerOnline();
+  }
 
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
@@ -332,6 +398,7 @@ export function connectTerminal(sessionName) {
 
   socket.onopen = () => {
     if (ws !== socket) return;
+    consecutiveDisconnectCount = 0;
     clearReconnectTimer();
     startHeartbeat();
 
