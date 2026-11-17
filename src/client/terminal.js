@@ -637,11 +637,13 @@ export function initTerminal(onInput, onResize) {
 
       const isCtrlOrMeta = (e.ctrlKey || e.metaKey) && !e.altKey;
       const isW = e.key === 'w' || e.key === 'W' || e.code === 'KeyW' || e.keyCode === 87;
+      const isD = e.key === 'd' || e.key === 'D' || e.code === 'KeyD' || e.keyCode === 68;
       const isT = e.key === 't' || e.key === 'T' || e.code === 'KeyT' || e.keyCode === 84;
       const isN = e.key === 'n' || e.key === 'N' || e.code === 'KeyN' || e.keyCode === 78;
+      const isEnter = e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13;
 
-      const isCloseTab = isCtrlOrMeta && isW;
-      const isNewTab = isCtrlOrMeta && (isT || isN);
+      const isCloseTab = isCtrlOrMeta && (isW || isD);
+      const isNewTab = (isCtrlOrMeta && (isT || isN)) || (isCtrlOrMeta && e.shiftKey && isEnter);
 
       if (isCloseTab) {
         e.preventDefault();
@@ -740,7 +742,6 @@ export function initTerminal(onInput, onResize) {
       }
 
       // Shift+Enter: send modifyOtherKeys Shift+Enter (\x1b[27;2;13~) so CLI inserts a newline instead of submitting
-      const isEnter = e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13;
       if (isEnter && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
@@ -780,7 +781,7 @@ export function initTerminal(onInput, onResize) {
     { capture: true }
   );
 
-  // Custom Key Event Handler for xterm (Escape, Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Shift+C, Ctrl+Shift+V, Cmd+C, Cmd+V, Ctrl+C with selection, Ctrl+Shift+[/], Ctrl+Shift+Arrow, Shift+Enter)
+  // Custom Key Event Handler for xterm (Escape, Ctrl+W, Ctrl+D, Ctrl+T, Ctrl+N, Ctrl+Shift+Enter, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Shift+C, Ctrl+Shift+V, Cmd+C, Cmd+V, Ctrl+C with selection, Ctrl+Shift+[/], Ctrl+Shift+Arrow, Shift+Enter)
   term.attachCustomKeyEventHandler((e) => {
     const isEsc = e.key === 'Escape' || e.code === 'Escape' || e.keyCode === 27;
     if (isEsc) {
@@ -794,11 +795,13 @@ export function initTerminal(onInput, onResize) {
 
     const isCtrlOrMeta = (e.ctrlKey || e.metaKey) && !e.altKey;
     const isW = e.key === 'w' || e.key === 'W' || e.code === 'KeyW' || e.keyCode === 87;
+    const isD = e.key === 'd' || e.key === 'D' || e.code === 'KeyD' || e.keyCode === 68;
     const isT = e.key === 't' || e.key === 'T' || e.code === 'KeyT' || e.keyCode === 84;
     const isN = e.key === 'n' || e.key === 'N' || e.code === 'KeyN' || e.keyCode === 78;
+    const isEnter = e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13;
 
-    const isCloseTab = isCtrlOrMeta && isW;
-    const isNewTab = isCtrlOrMeta && (isT || isN);
+    const isCloseTab = isCtrlOrMeta && (isW || isD);
+    const isNewTab = (isCtrlOrMeta && (isT || isN)) || (isCtrlOrMeta && e.shiftKey && isEnter);
 
     if (isCloseTab) {
       if (e.type === 'keydown') {
@@ -818,7 +821,6 @@ export function initTerminal(onInput, onResize) {
       return false;
     }
 
-    const isEnter = e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13;
     if (isEnter && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing) {
       if (e.type === 'keydown') {
         if (onInput) {
@@ -928,7 +930,7 @@ export function initTerminal(onInput, onResize) {
     return true;
   });
 
-  // Prevent browser default on keyup for hijacked combinations (Escape, Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Tab, Ctrl+Shift+Tab)
+  // Prevent browser default on keyup for hijacked combinations (Escape, Ctrl+W, Ctrl+D, Ctrl+T, Ctrl+N, Ctrl+Shift+Enter, Ctrl+Tab, Ctrl+Shift+Tab)
   window.addEventListener(
     'keyup',
     (e) => {
@@ -939,10 +941,13 @@ export function initTerminal(onInput, onResize) {
       }
       const isCtrlOrMeta = (e.ctrlKey || e.metaKey) && !e.altKey;
       const isW = e.key === 'w' || e.key === 'W' || e.code === 'KeyW' || e.keyCode === 87;
+      const isD = e.key === 'd' || e.key === 'D' || e.code === 'KeyD' || e.keyCode === 68;
       const isT = e.key === 't' || e.key === 'T' || e.code === 'KeyT' || e.keyCode === 84;
       const isN = e.key === 'n' || e.key === 'N' || e.code === 'KeyN' || e.keyCode === 78;
       const isTab = e.key === 'Tab' || e.key === 'Backtab' || e.code === 'Tab' || e.keyCode === 9;
-      if (isCtrlOrMeta && (isW || isT || isN || isTab)) {
+      const isEnter = e.key === 'Enter' || e.code === 'Enter' || e.keyCode === 13;
+      const isCtrlShiftEnter = isCtrlOrMeta && e.shiftKey && isEnter;
+      if ((isCtrlOrMeta && (isW || isD || isT || isN || isTab)) || isCtrlShiftEnter) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -950,12 +955,12 @@ export function initTerminal(onInput, onResize) {
     { capture: true }
   );
 
-  // When in fullscreen or standalone mode, lock keys so browser never handles Escape / Ctrl+W / Ctrl+N / Ctrl+T / Tab
+  // When in fullscreen or standalone mode, lock keys so browser never handles Escape / Ctrl+W / Ctrl+D / Ctrl+N / Ctrl+T / Tab
   if (typeof navigator !== 'undefined' && navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
     const tryLockKeys = () => {
       const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
       if (document.fullscreenElement || isStandalone) {
-        navigator.keyboard.lock(['Escape', 'KeyW', 'KeyN', 'KeyT', 'Tab']).catch(() => {});
+        navigator.keyboard.lock(['Escape', 'KeyW', 'KeyD', 'KeyN', 'KeyT', 'Tab']).catch(() => {});
       }
     };
     document.addEventListener('fullscreenchange', tryLockKeys);
