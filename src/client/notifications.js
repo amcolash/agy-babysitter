@@ -275,7 +275,9 @@ export function handleServerSessionNotification(sessionName, state, targetClient
     onNotificationChangeCallback(sessionName, state);
   }
   if (state) {
-    playNotificationSound(sessionName);
+    if (!targetClientId || targetClientId === getClientId()) {
+      playNotificationSound(sessionName);
+    }
     showBrowserNotification(sessionName, state, targetClientId);
   }
   if (!state && getCurrentSession() === sessionName) {

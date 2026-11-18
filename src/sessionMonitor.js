@@ -324,7 +324,7 @@ export function broadcastSessionNotification(session, state) {
     }
   });
 
-  if (!anyClientVisible && lastActiveClient.pushEndpoint && (state === 'input' || state === 'settled')) {
+  if (lastActiveClient.pushEndpoint && (state === 'input' || state === 'settled')) {
     const body = state === 'input' ? 'Session awaiting input' : 'Turn completed';
     sendPushNotification(
       {
