@@ -210,33 +210,6 @@ export function broadcastSessionLabels(labels = null) {
  * Lifts prompt dismissal tracking so future prompts will notify.
  * @param {string} sessionName
  */
-export function handleStreamedSpinner(sessionName) {
-  if (!sessionName) return;
-  pendingInputMisses.delete(sessionName);
-  dismissedPromptSessions.delete(sessionName);
-  if (sessionStates.get(sessionName) === 'input') {
-    sessionStates.set(sessionName, null);
-    broadcastSessionNotification(sessionName, null);
-  }
-}
-
-/**
- * Hard-stop handler when a permission prompt is newly streamed from the terminal
- * @param {string} sessionName
- */
-export function handleStreamedPermissionPrompt(sessionName) {
-  if (!sessionName) return;
-  // If user already dismissed or interacted with this prompt, do not re-notify
-  if (dismissedPromptSessions.has(sessionName)) return;
-
-  pendingInputMisses.delete(sessionName);
-  if (sessionStates.get(sessionName) !== 'input') {
-    sessionStates.set(sessionName, 'input');
-    broadcastSessionNotification(sessionName, 'input');
-    console.log(`[StreamMonitor] Permission prompt streamed in session '${sessionName}' -> broadcasted 'input' notification`);
-  }
-}
-
 /**
  * Checks if tmux session list changed and inspects active sessions for permission prompts
  */
@@ -530,8 +503,6 @@ export default {
   broadcastSessionRenamed,
   renameSessionTracking,
   checkSessionChanges,
-  handleStreamedPermissionPrompt,
-  handleStreamedSpinner,
   broadcastQuota,
   handleLifecycleHookEvent,
   scheduleToolPermissionChecks,

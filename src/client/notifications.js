@@ -78,61 +78,65 @@ export function playNotificationSound(sessionName = null) {
     const ctx = getAudioContext();
     if (!ctx) return;
 
+    const scheduleChime = () => {
+      const audioTime = ctx.currentTime;
+
+      // Steep warm lowpass filter to produce a soft, organic wooden/tine timbre
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(850, audioTime);
+      filter.Q.setValueAtTime(0.5, audioTime);
+      filter.connect(ctx.destination);
+
+      // Warm Rhodes / marimba voicing: F4 (349.23 Hz) -> C5 (523.25 Hz)
+      const notes = [
+        { freq: 349.23, delay: 0, gain: 0.038, len: 0.45 },
+        { freq: 523.25, delay: 0.11, gain: 0.040, len: 0.55 }
+      ];
+
+      notes.forEach((note) => {
+        const startTime = audioTime + note.delay;
+
+        // Fundamental tone
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(note.freq, startTime);
+
+        // Soft 25ms attack ramp and natural exponential decay
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(note.gain, startTime + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.len);
+
+        osc.connect(gain);
+        gain.connect(filter);
+
+        osc.start(startTime);
+        osc.stop(startTime + note.len);
+
+        // Subtle warm second harmonic (faint body warmth)
+        const harmonicOsc = ctx.createOscillator();
+        const harmonicGain = ctx.createGain();
+        harmonicOsc.type = 'sine';
+        harmonicOsc.frequency.setValueAtTime(note.freq * 2, startTime);
+
+        harmonicGain.gain.setValueAtTime(0.0001, startTime);
+        harmonicGain.gain.linearRampToValueAtTime(note.gain * 0.15, startTime + 0.015);
+        harmonicGain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.len * 0.4);
+
+        harmonicOsc.connect(harmonicGain);
+        harmonicGain.connect(filter);
+
+        harmonicOsc.start(startTime);
+        harmonicOsc.stop(startTime + note.len * 0.4);
+      });
+    };
+
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      ctx.resume().then(scheduleChime).catch(() => {});
+    } else {
+      scheduleChime();
     }
-
-    const audioTime = ctx.currentTime;
-
-    // Steep warm lowpass filter to produce a soft, organic wooden/tine timbre
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(850, audioTime);
-    filter.Q.setValueAtTime(0.5, audioTime);
-    filter.connect(ctx.destination);
-
-    // Warm Rhodes / marimba voicing: F4 (349.23 Hz) -> C5 (523.25 Hz)
-    const notes = [
-      { freq: 349.23, delay: 0, gain: 0.038, len: 0.45 },
-      { freq: 523.25, delay: 0.11, gain: 0.040, len: 0.55 }
-    ];
-
-    notes.forEach((note) => {
-      const startTime = audioTime + note.delay;
-
-      // Fundamental tone
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(note.freq, startTime);
-
-      // Soft 25ms attack ramp and natural exponential decay
-      gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.linearRampToValueAtTime(note.gain, startTime + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.len);
-
-      osc.connect(gain);
-      gain.connect(filter);
-
-      osc.start(startTime);
-      osc.stop(startTime + note.len);
-
-      // Subtle warm second harmonic (faint body warmth)
-      const harmonicOsc = ctx.createOscillator();
-      const harmonicGain = ctx.createGain();
-      harmonicOsc.type = 'sine';
-      harmonicOsc.frequency.setValueAtTime(note.freq * 2, startTime);
-
-      harmonicGain.gain.setValueAtTime(0.0001, startTime);
-      harmonicGain.gain.linearRampToValueAtTime(note.gain * 0.15, startTime + 0.015);
-      harmonicGain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.len * 0.4);
-
-      harmonicOsc.connect(harmonicGain);
-      harmonicGain.connect(filter);
-
-      harmonicOsc.start(startTime);
-      harmonicOsc.stop(startTime + note.len * 0.4);
-    });
   } catch (e) {
     // Audio playback error (e.g. browser policy)
   }
@@ -256,6 +260,14 @@ export function handleServerSessionNotification(sessionName, state) {
   const prevState = s.notified;
 
   if (prevState === state) return;
+  if (
+    state === 'input' &&
+    sessionName === getCurrentSession() &&
+    s.lastInteractionAt &&
+    Date.now() - s.lastInteractionAt < 3000
+  ) {
+    return;
+  }
   s.notified = state;
   s.notifiedAt = state ? Date.now() : 0;
   updatePageTitle();
@@ -398,6 +410,7 @@ export function handleUserInteraction(e) {
   const current = getCurrentSession();
   if (current) {
     const s = getSessionState(current);
+    s.lastInteractionAt = Date.now();
     if (s.notified === null) return;
 
     // Keyboard interaction:
@@ -461,23 +474,14 @@ export function onTerminalDataReceived(data) {
   const current = getCurrentSession();
   if (!current) return;
 
-  const clean = data
-    .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')
-    .replace(/\x1b\].*?(\x07|\x1b\\)/g, '')
-    .replace(/[\x00-\x09\x0B-\x1F\x7F]/g, ' ');
-
   // If incoming stream contains braille spinner characters (e.g. ⣻ ⠋ ⠙ etc.),
-  // the agent is actively thinking: clear the buffer and clear any stale 'input' notification
-  if (/[\u2800-\u28FF]/.test(data) || /[\u2800-\u28FF]/.test(clean)) {
-    clientStreamBuffer = '';
+  // the agent is actively thinking: clear any stale 'input' notification
+  if (/[\u2800-\u28FF]/.test(data)) {
     const s = sessionStates.get(current);
     if (s && s.notified === 'input') {
       clearSessionNotification(current);
     }
-    return;
   }
-
-  clientStreamBuffer = (clientStreamBuffer + clean).slice(-4096);
 }
 
 /**
