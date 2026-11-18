@@ -83,6 +83,9 @@ export async function loadRecentSessions() {
 }
 
 function applyRecentFolder(folderEntry) {
+  if (pickerSearchInput) {
+    pickerSearchInput.value = '';
+  }
   const folderBase = folderEntry.cwd.split('/').filter(Boolean).pop() || folderEntry.name || 'session';
   setSelectedCwd(folderEntry.cwd, folderEntry.displayPath || folderEntry.cwd, folderBase);
 
@@ -93,9 +96,9 @@ function applyRecentFolder(folderEntry) {
     if (rootIdx !== -1) {
       activeRootIndex = rootIdx;
       renderRootTabs();
-      renderFolderList();
     }
   }
+  renderFolderList();
 
   if (folderEntry.command && newSessionCommandInput) {
     newSessionCommandInput.value = folderEntry.command;
@@ -418,6 +421,16 @@ function renderFolderList() {
     });
 
     foldersToDisplay = scored.map((s) => s.folder);
+
+    // If search produced results and current selected folder is not among them,
+    // auto-select the best match (first result)
+    if (foldersToDisplay.length > 0) {
+      const isCurrentInResults = foldersToDisplay.some((f) => f.path === selectedCwd);
+      if (!isCurrentInResults) {
+        const topFolder = foldersToDisplay[0];
+        setSelectedCwd(topFolder.path, topFolder.displayPath || topFolder.name, topFolder.name);
+      }
+    }
   } else {
     // No search query: display active root folders, with selected sub-folder on top
     const rootFolders = (activeRoot ? activeRoot.folders || [] : []).map((f) => ({
@@ -463,6 +476,15 @@ function renderFolderList() {
 
     item.addEventListener('click', () => {
       selectFolder(folder);
+    });
+
+    item.addEventListener('dblclick', () => {
+      selectFolder(folder);
+      if (createSessionForm.requestSubmit) {
+        createSessionForm.requestSubmit();
+      } else {
+        createSessionForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
     });
 
     pickerFolderList.appendChild(item);
@@ -515,7 +537,12 @@ export function initModal() {
 
   pickerSearchInput.addEventListener('keydown', (e) => {
     const items = Array.from(pickerFolderList.querySelectorAll('.picker-item'));
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+      }
+      return;
+    }
 
     const currentIdx = items.findIndex((el) => el.dataset.folderPath === selectedCwd);
 
@@ -536,23 +563,37 @@ export function initModal() {
       const targetItem = currentIdx >= 0 ? items[currentIdx] : items[0];
       if (targetItem) {
         const targetFolder = getAllFolders().find((f) => f.path === targetItem.dataset.folderPath);
-        if (targetFolder) selectFolder(targetFolder);
+        if (targetFolder && targetFolder.path !== selectedCwd) {
+          selectFolder(targetFolder);
+        }
       }
     }
   });
 
   createSessionForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    let cwd = newSessionCwdInput.value.trim();
+    let cwd = (selectedCwd || newSessionCwdInput.value || '').trim();
+    const query = (pickerSearchInput.value || '').trim();
 
-    // If search is active and current cwd isn't the first match, default to first match
-    const firstItem = pickerFolderList.querySelector('.picker-item');
-    if (firstItem && pickerSearchInput.value.trim() && (!cwd || !selectedCwd || selectedCwd !== firstItem.dataset.folderPath)) {
-      const all = getAllFolders();
-      const matched = all.find((f) => f.path === firstItem.dataset.folderPath);
-      if (matched) {
-        selectFolder(matched);
-        cwd = matched.path;
+    // If search is active:
+    if (query) {
+      const items = Array.from(pickerFolderList.querySelectorAll('.picker-item'));
+      if (items.length === 0) {
+        showToast(`No folders match "${query}".`, 'warning');
+        return;
+      }
+
+      // Check if current selection is among the displayed search results
+      const isSelectedInResults = items.some((item) => item.dataset.folderPath === selectedCwd);
+      if (!isSelectedInResults || !cwd) {
+        // Fall back to first match
+        const firstItem = items[0];
+        const all = getAllFolders();
+        const matched = all.find((f) => f.path === firstItem.dataset.folderPath);
+        if (matched) {
+          selectFolder(matched);
+          cwd = matched.path;
+        }
       }
     }
 
