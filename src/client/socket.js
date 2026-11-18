@@ -401,6 +401,7 @@ export function connectTerminal(sessionName) {
     consecutiveDisconnectCount = 0;
     clearReconnectTimer();
     startHeartbeat();
+    sendClientVisibility();
 
     if (isServerUpdating) {
       console.log('[Upgrade] Connected during server upgrade, refreshing page with latest bundle...');
