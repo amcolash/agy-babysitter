@@ -288,7 +288,7 @@ export function handleServerSessionNotification(sessionName, state, targetClient
 }
 
 function showBrowserNotification(sessionName, state, targetClientId = null) {
-  if (typeof document === 'undefined' || document.visibilityState === 'visible') return;
+  if (typeof document === 'undefined' || (document.visibilityState === 'visible' && document.hasFocus())) return;
   if (targetClientId && targetClientId !== getClientId()) return;
   if (!getSetting('browserNotificationsEnabled')) return;
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -299,9 +299,12 @@ function showBrowserNotification(sessionName, state, targetClientId = null) {
       body,
       icon: '/icon-192.png',
       tag: `agy-${sessionName}`,
-      renotify: true
+      renotify: true,
+      requireInteraction: false
     });
+    const autoCloseTimer = setTimeout(() => notif.close(), 5000);
     notif.onclick = () => {
+      clearTimeout(autoCloseTimer);
       window.focus();
       notif.close();
       window.dispatchEvent(new CustomEvent('agy:focus-session', { detail: { session: sessionName } }));
