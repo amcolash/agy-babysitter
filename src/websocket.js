@@ -8,7 +8,8 @@ import {
   markTurnStarted,
   clearNotification,
   getAllNotificationStates,
-  broadcastSessionsList
+  broadcastSessionsList,
+  setLastActiveClient
 } from './sessionMonitor.js';
 import { getSessionLabels, setSessionLabel } from './sessionLabels.js';
 
@@ -264,6 +265,12 @@ export function setupWebSocketServer(server) {
             return;
           } else if (payload.type === 'clear_notification') {
             clearNotification(payload.session || currentAttachedSession);
+            return;
+          } else if (payload.type === 'client_visibility') {
+            ws.isVisible = Boolean(payload.visible);
+            if (ws.isVisible && payload.clientId) {
+              setLastActiveClient(payload.clientId, payload.pushEndpoint || null);
+            }
             return;
           }
         } catch (e) {

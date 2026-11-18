@@ -9,6 +9,7 @@ import sessionsRouter from './routes/sessions.js';
 import hooksRouter from './routes/hooks.js';
 import quotaRouter from './routes/quota.js';
 import discoveryRouter from './routes/discovery.js';
+import pushRouter from './routes/push.js';
 import { setupWebSocketServer, setupAssetWatcher, broadcastServerRestart } from './websocket.js';
 import { stopAllWakelocks } from './wakelock.js';
 import { initSessionMonitor, stopSessionMonitor } from './sessionMonitor.js';
@@ -75,6 +76,7 @@ app.use('/api', sessionsRouter);
 app.use('/api', hooksRouter);
 app.use('/api', quotaRouter);
 app.use('/api', discoveryRouter);
+app.use('/api', pushRouter);
 
 // SPA fallback route
 app.get('{*path}', (req, res, next) => {

@@ -888,7 +888,7 @@
               </label>
 
               <!-- Vibration Toggle -->
-              <label class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
+              <label id="setting-row-vibration" class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
                 <div class="flex items-center gap-2.5">
                   <span class="text-base">📳</span>
                   <div class="flex flex-col">
@@ -902,6 +902,47 @@
                   class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
                 />
               </label>
+
+              <!-- Browser Notifications Toggle -->
+              <label id="setting-row-browser-notifications" class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-base">🖥️</span>
+                  <div class="flex flex-col">
+                    <span class="text-xs font-bold text-[#DFDFDF]">Browser Notifications</span>
+                    <span class="text-[11px] text-[#5B6268]">Show desktop alerts when tab is not visible</span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  id="setting-browser-notifications-enabled"
+                  class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                />
+              </label>
+
+              <!-- Push Notifications Toggle -->
+              <div id="setting-row-push-notifications" class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] hover:border-[#51afef]/40 transition select-none">
+                <label for="setting-push-notifications-enabled" class="flex items-center gap-2.5 flex-1 cursor-pointer">
+                  <span class="text-base">📲</span>
+                  <div class="flex flex-col">
+                    <span class="text-xs font-bold text-[#DFDFDF]">Push Notifications</span>
+                    <span class="text-[11px] text-[#5B6268]">Mobile & background alerts via Web Push</span>
+                  </div>
+                </label>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    id="btn-test-push-notification"
+                    class="hidden px-2 py-0.5 rounded bg-[#282c34] border border-[#3f444a] text-[10px] font-semibold text-[#bbc2cf] hover:text-[#DFDFDF] hover:border-[#51afef] transition cursor-pointer"
+                  >
+                    Test
+                  </button>
+                  <input
+                    type="checkbox"
+                    id="setting-push-notifications-enabled"
+                    class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                  />
+                </div>
+              </div>
             </div>
 
             <!-- Section: Terminal Appearance -->

@@ -1,4 +1,4 @@
-import { getCurrentSession, sendClearNotification } from './socket.js';
+import { getCurrentSession, sendClearNotification, getClientId, setCachedPushEndpoint } from './socket.js';
 import { getSetting } from './settings.js';
 
 let audioCtx = null;
@@ -254,7 +254,7 @@ export function renameSessionNotification(oldName, newName) {
   }
 }
 
-export function handleServerSessionNotification(sessionName, state) {
+export function handleServerSessionNotification(sessionName, state, targetClientId = null) {
   if (!sessionName) return;
   const s = getSessionState(sessionName);
   const prevState = s.notified;
@@ -276,6 +276,7 @@ export function handleServerSessionNotification(sessionName, state) {
   }
   if (state) {
     playNotificationSound(sessionName);
+    showBrowserNotification(sessionName, state, targetClientId);
   }
   if (!state && getCurrentSession() === sessionName) {
     cancelFocusDismissTimer();
@@ -284,6 +285,111 @@ export function handleServerSessionNotification(sessionName, state) {
   if (state === 'settled' && getCurrentSession() === sessionName && typeof document !== 'undefined' && document.hasFocus() && !document.hidden) {
     scheduleFocusDismiss(sessionName, 6000);
   }
+}
+
+function showBrowserNotification(sessionName, state, targetClientId = null) {
+  if (typeof document === 'undefined' || document.visibilityState === 'visible') return;
+  if (targetClientId && targetClientId !== getClientId()) return;
+  if (!getSetting('browserNotificationsEnabled')) return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+
+  try {
+    const body = state === 'input' ? 'Session awaiting input' : 'Turn completed';
+    const notif = new Notification(`agy: ${sessionName}`, {
+      body,
+      icon: '/icon-192.png',
+      tag: `agy-${sessionName}`,
+      renotify: true
+    });
+    notif.onclick = () => {
+      window.focus();
+      notif.close();
+      window.dispatchEvent(new CustomEvent('agy:focus-session', { detail: { session: sessionName } }));
+    };
+  } catch (e) {}
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export async function requestBrowserNotificationPermission() {
+  if (typeof Notification === 'undefined') {
+    throw new Error('Browser notifications are not supported in this browser.');
+  }
+  if (Notification.permission === 'granted') return 'granted';
+  const permission = await Notification.requestPermission();
+  return permission;
+}
+
+export async function subscribeToPushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    throw new Error('Push notifications are not supported in this browser.');
+  }
+  const permission = await requestBrowserNotificationPermission();
+  if (permission !== 'granted') {
+    throw new Error('Notification permission was denied.');
+  }
+
+  const registration = await navigator.serviceWorker.ready;
+  const res = await fetch('/api/push/vapid-public-key');
+  if (!res.ok) throw new Error('Failed to fetch VAPID public key.');
+  const { publicKey } = await res.json();
+
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey)
+    });
+  }
+
+  const subRes = await fetch('/api/push/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subscription })
+  });
+  if (!subRes.ok) throw new Error('Failed to register push subscription on server.');
+  setCachedPushEndpoint(subscription.endpoint);
+  return subscription;
+}
+
+export async function unsubscribeFromPushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const endpoint = subscription.endpoint;
+    await subscription.unsubscribe();
+    setCachedPushEndpoint(null);
+    await fetch('/api/push/unsubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint })
+    }).catch(() => {});
+  }
+}
+
+export async function sendTestPushNotification() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    throw new Error('Push notifications are not supported.');
+  }
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  const res = await fetch('/api/push/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint: subscription?.endpoint || null })
+  });
+  if (!res.ok) throw new Error('Failed to send test push notification.');
+  return res.json();
 }
 
 export function handleServerSessionNotificationsSync(states) {
@@ -382,6 +488,7 @@ export function onSessionFocused(sessionName) {
   if (!sessionName) return;
   const s = getSessionState(sessionName);
   s.focusedAt = Date.now();
+  s.lastInteractionAt = Date.now();
 
   cancelFocusDismissTimer();
   resetMouseOrigin();

@@ -1,6 +1,7 @@
 import path from 'path';
 import { exec } from 'child_process';
 import { WebSocket } from 'ws';
+import { sendPushNotification } from './pushManager.js';
 import { touchWakelock } from './wakelock.js';
 import { listSessions } from './tmuxManager.js';
 import { AUGMENTED_PATH } from './config.js';
@@ -289,20 +290,53 @@ export function broadcastQuota(quota) {
  * @param {string} session
  * @param {'settled'|'input'|null} state
  */
+let lastActiveClient = {
+  clientId: null,
+  pushEndpoint: null
+};
+
+export function setLastActiveClient(clientId, pushEndpoint = null) {
+  if (clientId) {
+    lastActiveClient = {
+      clientId,
+      pushEndpoint: pushEndpoint || null
+    };
+  }
+}
+
 export function broadcastSessionNotification(session, state) {
   if (!wssInstance || !session) return;
   const msg = JSON.stringify({
     type: 'session_notification',
     session,
-    state
+    state,
+    targetClientId: lastActiveClient.clientId
   });
+  let anyClientVisible = false;
   wssInstance.clients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
+      if (client.isVisible) {
+        anyClientVisible = true;
+      }
       try {
         client.send(msg);
       } catch (e) {}
     }
   });
+
+  if (!anyClientVisible && lastActiveClient.pushEndpoint && (state === 'input' || state === 'settled')) {
+    const body = state === 'input' ? 'Session awaiting input' : 'Turn completed';
+    sendPushNotification(
+      {
+        title: `agy: ${session}`,
+        body,
+        session,
+        state,
+        tag: `agy-${session}`
+      },
+      { targetEndpoint: lastActiveClient.pushEndpoint }
+    ).catch(() => {});
+  }
 }
 
 /**

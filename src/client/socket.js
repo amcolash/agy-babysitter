@@ -468,7 +468,7 @@ export function connectTerminal(sessionName) {
           handleServerSessionLabels(payload.labels);
           return;
         } else if (payload.type === 'session_notification') {
-          handleServerSessionNotification(payload.session, payload.state);
+          handleServerSessionNotification(payload.session, payload.state, payload.targetClientId || null);
           return;
         } else if (payload.type === 'session_notifications_sync') {
           handleServerSessionNotificationsSync(payload.states);
@@ -503,6 +503,53 @@ export function sendClearNotification(sessionName) {
   if (ws && ws.readyState === WebSocket.OPEN && sessionName) {
     ws.send(JSON.stringify({ type: 'clear_notification', session: sessionName }));
   }
+}
+
+export function getClientId() {
+  try {
+    let id = localStorage.getItem('agy_client_id');
+    if (!id) {
+      id = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `client-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem('agy_client_id', id);
+    }
+    return id;
+  } catch (e) {
+    return 'client-default';
+  }
+}
+
+let cachedPushEndpoint = null;
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
+  navigator.serviceWorker.ready.then((reg) => {
+    reg.pushManager.getSubscription().then((sub) => {
+      cachedPushEndpoint = sub?.endpoint || null;
+      sendClientVisibility();
+    }).catch(() => {});
+  }).catch(() => {});
+}
+
+export function setCachedPushEndpoint(endpoint) {
+  cachedPushEndpoint = endpoint || null;
+  sendClientVisibility();
+}
+
+export function sendClientVisibility() {
+  if (ws && ws.readyState === WebSocket.OPEN && typeof document !== 'undefined') {
+    ws.send(JSON.stringify({
+      type: 'client_visibility',
+      visible: document.visibilityState === 'visible',
+      clientId: getClientId(),
+      pushEndpoint: cachedPushEndpoint
+    }));
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    sendClientVisibility();
+  });
 }
 
 export function sendInput(data) {

@@ -460,6 +460,23 @@ export function switchToSession(sessionName) {
   renderSessions();
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('agy:focus-session', (e) => {
+    const session = e.detail?.session;
+    if (session) {
+      switchToSession(session);
+    }
+  });
+}
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'focus-session' && e.data.session) {
+      switchToSession(e.data.session);
+    }
+  });
+}
+
 export function switchRelativeSession(direction) {
   if (!activeSessionsList || activeSessionsList.length <= 1) return false;
   const current = getCurrentSession();

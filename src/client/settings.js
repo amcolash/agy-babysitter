@@ -1,5 +1,11 @@
 import { term, handleTerminalResize, isMobileDevice, getSavedTerminalFontSize, saveTerminalFontSize } from './terminal.js';
 import { showToast } from './toast.js';
+import {
+  requestBrowserNotificationPermission,
+  subscribeToPushNotifications,
+  unsubscribeFromPushNotifications,
+  sendTestPushNotification
+} from './notifications.js';
 
 const SETTINGS_KEY = 'agy_app_settings';
 
@@ -17,6 +23,8 @@ const FONT_MAP = {
 const DEFAULT_SETTINGS = {
   soundEnabled: false,
   vibrationEnabled: true,
+  browserNotificationsEnabled: false,
+  pushNotificationsEnabled: false,
   cursorStyle: 'bar', // 'bar' (I-beam), 'block', 'underline'
   cursorBlink: true,
   fontFamily: 'SauceCodePro Nerd Font Mono'
@@ -88,6 +96,9 @@ let btnDoneSettings = null;
 
 let chkSound = null;
 let chkVibration = null;
+let chkBrowserNotifications = null;
+let chkPushNotifications = null;
+let btnTestPush = null;
 let chkCursorBlink = null;
 let rngFontSize = null;
 let lblFontSize = null;
@@ -115,6 +126,11 @@ export function closeSettingsModal() {
 
 function syncUiFromSettings() {
   if (chkSound) chkSound.checked = Boolean(currentSettings.soundEnabled);
+  if (chkBrowserNotifications) chkBrowserNotifications.checked = Boolean(currentSettings.browserNotificationsEnabled);
+  if (chkPushNotifications) chkPushNotifications.checked = Boolean(currentSettings.pushNotificationsEnabled);
+  if (btnTestPush) {
+    btnTestPush.classList.toggle('hidden', !currentSettings.pushNotificationsEnabled);
+  }
   if (chkVibration) chkVibration.checked = currentSettings.vibrationEnabled !== false;
   if (chkCursorBlink) chkCursorBlink.checked = currentSettings.cursorBlink !== false;
 
@@ -147,6 +163,14 @@ export function initSettings() {
 
   chkSound = document.getElementById('setting-sound-enabled');
   chkVibration = document.getElementById('setting-vibration-enabled');
+  chkBrowserNotifications = document.getElementById('setting-browser-notifications-enabled');
+  chkPushNotifications = document.getElementById('setting-push-notifications-enabled');
+  btnTestPush = document.getElementById('btn-test-push-notification');
+
+  const mobile = isMobileDevice();
+  document.getElementById('setting-row-vibration')?.classList.toggle('hidden', !mobile);
+  document.getElementById('setting-row-push-notifications')?.classList.toggle('hidden', !mobile);
+  document.getElementById('setting-row-browser-notifications')?.classList.toggle('hidden', mobile);
   chkCursorBlink = document.getElementById('setting-cursor-blink');
   rngFontSize = document.getElementById('setting-font-size');
   lblFontSize = document.getElementById('setting-font-size-val');
@@ -196,6 +220,67 @@ export function initSettings() {
   if (chkSound) {
     chkSound.addEventListener('change', () => {
       updateSetting('soundEnabled', chkSound.checked);
+    });
+  }
+
+  // Browser Notifications toggle listener
+  if (chkBrowserNotifications) {
+    chkBrowserNotifications.addEventListener('change', async () => {
+      if (chkBrowserNotifications.checked) {
+        try {
+          const perm = await requestBrowserNotificationPermission();
+          if (perm !== 'granted') {
+            chkBrowserNotifications.checked = false;
+            updateSetting('browserNotificationsEnabled', false);
+            showToast('Browser notification permission denied.', 'warning');
+            return;
+          }
+          updateSetting('browserNotificationsEnabled', true);
+        } catch (err) {
+          chkBrowserNotifications.checked = false;
+          updateSetting('browserNotificationsEnabled', false);
+          showToast(err.message || 'Browser notifications not supported.', 'error');
+        }
+      } else {
+        updateSetting('browserNotificationsEnabled', false);
+      }
+    });
+  }
+
+  // Push Notifications toggle listener
+  if (chkPushNotifications) {
+    chkPushNotifications.addEventListener('change', async () => {
+      if (chkPushNotifications.checked) {
+        try {
+          await subscribeToPushNotifications();
+          updateSetting('pushNotificationsEnabled', true);
+          if (btnTestPush) btnTestPush.classList.remove('hidden');
+          showToast('Push notifications enabled.', 'success');
+        } catch (err) {
+          chkPushNotifications.checked = false;
+          updateSetting('pushNotificationsEnabled', false);
+          if (btnTestPush) btnTestPush.classList.add('hidden');
+          showToast(err.message || 'Failed to enable push notifications.', 'error');
+        }
+      } else {
+        try {
+          await unsubscribeFromPushNotifications();
+        } catch (e) {}
+        updateSetting('pushNotificationsEnabled', false);
+        if (btnTestPush) btnTestPush.classList.add('hidden');
+      }
+    });
+  }
+
+  // Test Push Notification button
+  if (btnTestPush) {
+    btnTestPush.addEventListener('click', async () => {
+      try {
+        await sendTestPushNotification();
+        showToast('Test push sent! Minimize or background the app to see it.', 'info');
+      } catch (err) {
+        showToast(err.message || 'Failed to send test push.', 'error');
+      }
     });
   }
 
