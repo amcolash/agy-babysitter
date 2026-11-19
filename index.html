@@ -468,8 +468,8 @@
         </button>
       </div>
 
-      <!-- Floating Action Button (FAB) Speed Dial -->
-      <div id="fab-container" class="fixed bottom-8 right-8 z-40 flex flex-col items-center pointer-events-none sm:hidden">
+      <!-- Floating Action Button (FAB) Speed Dial (All Mobile & Tablet Devices) -->
+      <div id="fab-container" class="fixed bottom-8 right-8 z-40 flex flex-col items-center pointer-events-none">
         <!-- Speed dial sub-buttons: Input, ESC, Up, Down, Enter (opened above keyboard FAB) -->
         <div id="fab-menu" class="hidden flex flex-col items-center gap-2.5 mb-2.5 transition-all duration-200 ease-out origin-bottom">
           <button
@@ -533,10 +533,10 @@
       <!-- Terminal Input Popup Modal (Mobile & Touch Friendly) -->
       <div
         id="input-popup-overlay"
-        class="input-popup-overlay hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        class="input-popup-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
       >
         <div
-          class="input-popup bg-[#21242b] border border-[#3f444a] rounded-t-2xl sm:rounded-xl p-4 sm:p-5 w-full max-w-lg shadow-2xl shadow-black/80 flex flex-col gap-3"
+          class="input-popup bg-[#21242b] border border-[#3f444a] rounded-xl p-4 sm:p-5 w-full max-w-xl md:max-w-2xl max-h-full shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
         >
           <!-- Header -->
           <div class="flex items-center justify-between pb-2 border-b border-[#3f444a]">

@@ -108,11 +108,23 @@ html, body {
   padding-right: max(0.4rem, env(safe-area-inset-right));
 }
 
-/* Mobile devices: double bottom pad/margin for FAB */
+/* Mobile & Tablet devices: safe-area bottom/right spacing for FAB */
+#fab-container {
+  bottom: calc(max(2.25rem, env(safe-area-inset-bottom) * 2) + 0.75rem);
+  right: max(1.5rem, env(safe-area-inset-right));
+}
+
 @media (max-width: 768px) {
   #fab-container {
     bottom: calc(max(3rem, env(safe-area-inset-bottom) * 2) + 1rem);
     right: max(1.25rem, env(safe-area-inset-right));
+  }
+}
+
+/* Hide FAB on non-mobile desktop devices (fine mouse pointer with hover and > 768px width) */
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  body:not(.is-mobile-device) #fab-container {
+    display: none !important;
   }
 }
 
@@ -305,11 +317,12 @@ html, body {
   display: none;
 }
 
-/* Mobile bottom sheet safe area padding for input popup */
-@media (max-width: 640px) {
-  .input-popup {
-    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
-  }
+/* Safe area padding for centered input popup */
+.input-popup-overlay {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
 /* Folder Picker Dynamic Styling */

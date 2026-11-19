@@ -33,6 +33,20 @@ export function isInputModalOpen() {
   return isOpen;
 }
 
+export function syncInputModalViewport() {
+  if (!inputPopupOverlay) return;
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    inputPopupOverlay.style.top = `${Math.max(0, vv.offsetTop)}px`;
+    inputPopupOverlay.style.height = `${vv.height}px`;
+    inputPopupOverlay.style.bottom = 'auto';
+  } else {
+    inputPopupOverlay.style.top = '0px';
+    inputPopupOverlay.style.height = '100dvh';
+    inputPopupOverlay.style.bottom = '0px';
+  }
+}
+
 export function openInputModal(initialText = '') {
   if (!inputPopupOverlay || !textarea) return;
   if (!isInputEnabled) return;
@@ -50,16 +64,21 @@ export function openInputModal(initialText = '') {
   }
 
   textarea.value = textToSet || '';
+  syncInputModalViewport();
   inputPopupOverlay.classList.remove('hidden');
 
   // Focus textarea for mobile software keyboard and place cursor at the end
   textarea.focus();
   setTimeout(() => {
     if (isOpen && textarea) {
+      syncInputModalViewport();
       textarea.focus();
       textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     }
   }, 50);
+  setTimeout(() => {
+    if (isOpen) syncInputModalViewport();
+  }, 250);
 }
 
 export function closeInputModal() {
@@ -101,6 +120,20 @@ export function sendCurrentInput() {
 }
 
 export function initInputModal() {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', () => {
+      if (isOpen) syncInputModalViewport();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        if (isOpen) syncInputModalViewport();
+      });
+      window.visualViewport.addEventListener('scroll', () => {
+        if (isOpen) syncInputModalViewport();
+      });
+    }
+  }
+
   if (btnSend) {
     btnSend.addEventListener('click', (e) => {
       e.preventDefault();

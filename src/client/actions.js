@@ -1,5 +1,6 @@
 import { sendAction, sendInput } from './socket.js';
 import { openInputModal } from './inputModal.js';
+import { isMobileDevice } from './terminal.js';
 
 const fabContainer = document.getElementById('fab-container');
 const btnFab = document.getElementById('btn-fab');
@@ -12,6 +13,16 @@ const btnFabEnter = document.getElementById('btn-fab-enter');
 
 let isFabOpen = false;
 let isFabDisabled = true;
+
+export function syncMobileDeviceState() {
+  const mobile = isMobileDevice();
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('is-mobile-device', mobile);
+  }
+  if (fabContainer) {
+    fabContainer.classList.toggle('hidden', !mobile && window.innerWidth > 768);
+  }
+}
 
 export function isFabDisabledState() {
   return isFabDisabled;
@@ -54,6 +65,10 @@ export function toggleFabMenu(forceState = null) {
 }
 
 export function initActions() {
+  syncMobileDeviceState();
+  window.addEventListener('resize', syncMobileDeviceState);
+  window.addEventListener('orientationchange', syncMobileDeviceState);
+
   // FAB Toggle
   if (btnFab) {
     btnFab.addEventListener('click', (e) => {

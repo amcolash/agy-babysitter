@@ -26,11 +26,18 @@ export function closeContextMenu() {
 }
 
 export function isMobileDevice() {
-  return (
-    typeof window !== "undefined" &&
-    (("ontouchstart" in window || navigator.maxTouchPoints > 0) &&
-      (window.innerWidth <= 1024 || /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)))
-  );
+  if (typeof window === "undefined") return false;
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  const platform = typeof navigator !== "undefined" ? navigator.platform || "" : "";
+  const maxTouchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints || 0 : 0;
+
+  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle|PlayBook/i.test(ua);
+  // Modern iPadOS (13+) reports "Macintosh" in userAgent with multi-touch points
+  const isIPadOS = (platform === "MacIntel" || /Macintosh/i.test(ua)) && maxTouchPoints > 1;
+  const isCoarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const hasTouch = "ontouchstart" in window || maxTouchPoints > 0;
+
+  return Boolean(isMobileUA || isIPadOS || (hasTouch && (isCoarsePointer || window.innerWidth <= 1366)));
 }
 
 export function getSavedTerminalFontSize() {
@@ -411,13 +418,15 @@ export function initTerminal(onInput, onResize) {
     });
   }
 
-  // Ensure terminal receives focus on desktop, or opens input popup on mobile
+  // Ensure terminal receives focus on desktop, or opens input composer on mobile/tablet
   terminalContainer.addEventListener("click", (e) => {
     if (e.target && e.target.closest('button, select, input, textarea, a, #btn-open-drawer, #empty-session-state, #server-disconnected-state, #input-popup-overlay, #modal-overlay')) {
       return;
     }
     if (isMobileDevice()) {
-      // Handled cleanly via touchend
+      if (isTerminalInputEnabled) {
+        openInputModal();
+      }
     } else {
       term.focus();
     }
