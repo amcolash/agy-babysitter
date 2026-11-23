@@ -19,24 +19,24 @@ function ensureToastContainer() {
 
 const typeStyles = {
   info: {
-    border: 'border-[#51afef]',
-    badge: 'bg-[#51afef]',
-    text: 'text-[#DFDFDF]'
+    border: 'border-doom-blue',
+    badge: 'bg-doom-blue',
+    text: 'text-doom-fg-light'
   },
   success: {
-    border: 'border-[#98be65]',
-    badge: 'bg-[#98be65]',
-    text: 'text-[#98be65]'
+    border: 'border-doom-green',
+    badge: 'bg-doom-green',
+    text: 'text-doom-green'
   },
   error: {
-    border: 'border-[#ff6c6b]',
-    badge: 'bg-[#ff6c6b]',
-    text: 'text-[#ff6c6b]'
+    border: 'border-doom-red',
+    badge: 'bg-doom-red',
+    text: 'text-doom-red'
   },
   warning: {
-    border: 'border-[#ECBE7B]',
-    badge: 'bg-[#ECBE7B]',
-    text: 'text-[#ECBE7B]'
+    border: 'border-doom-yellow',
+    badge: 'bg-doom-yellow',
+    text: 'text-doom-yellow'
   }
 };
 
@@ -51,7 +51,7 @@ export function showToast(message, type = 'info', duration = 3000) {
   const style = typeStyles[type] || typeStyles.info;
 
   const toast = document.createElement('div');
-  toast.className = `flex items-center gap-2.5 bg-[#21242b] border ${style.border} ${style.text} text-xs md:text-sm px-3.5 py-2.5 rounded-lg shadow-xl shadow-black/60 pointer-events-auto transform transition-all duration-200 opacity-0 translate-y-2 font-mono`;
+  toast.className = `flex items-center gap-2.5 bg-doom-bg-alt border ${style.border} ${style.text} text-xs md:text-sm px-3.5 py-2.5 rounded-lg shadow-xl shadow-black/60 pointer-events-auto transform transition-all duration-200 opacity-0 translate-y-2 font-mono`;
 
   toast.innerHTML = `
     <span class="w-2 h-2 rounded-full ${style.badge} flex-shrink-0"></span>

@@ -21,15 +21,15 @@ const drawer7dText = document.getElementById('drawer-7d-text');
 
 function getDailyColor(pct, todayAllowance = 1.0) {
   const rel = todayAllowance && todayAllowance > 0 ? (pct / (todayAllowance * 100)) * 100 : pct;
-  if (rel >= 67) return { bg: 'bg-[#98be65]', text: 'text-[#98be65]' };
-  if (rel >= 34) return { bg: 'bg-[#ECBE7B]', text: 'text-[#ECBE7B]' };
-  return { bg: 'bg-[#ff6c6b]', text: 'text-[#ff6c6b]' };
+  if (rel >= 67) return { bg: 'bg-doom-green', text: 'text-doom-green' };
+  if (rel >= 34) return { bg: 'bg-doom-yellow', text: 'text-doom-yellow' };
+  return { bg: 'bg-doom-red', text: 'text-doom-red' };
 }
 
 function getQuotaColor(usedPct) {
-  if (usedPct <= 50) return { bg: 'bg-[#98be65]', text: 'text-[#98be65]' };
-  if (usedPct <= 75) return { bg: 'bg-[#ECBE7B]', text: 'text-[#ECBE7B]' };
-  return { bg: 'bg-[#ff6c6b]', text: 'text-[#ff6c6b]' };
+  if (usedPct <= 50) return { bg: 'bg-doom-green', text: 'text-doom-green' };
+  if (usedPct <= 75) return { bg: 'bg-doom-yellow', text: 'text-doom-yellow' };
+  return { bg: 'bg-doom-red', text: 'text-doom-red' };
 }
 
 export function renderQuota(quota) {

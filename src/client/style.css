@@ -57,6 +57,7 @@
 
   --color-doom-bg: #282c34;
   --color-doom-bg-alt: #21242b;
+  --color-doom-bg-hover: #2d3139;
   --color-doom-bg-dark: #1b2229;
   --color-doom-surface: #21242b;
   --color-doom-card: #23272e;
@@ -80,7 +81,37 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: dark light;
+}
+
+/* Doom One Light overrides (from kitty doom-one-light.conf) */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --color-doom-bg: #eaeaea;
+    --color-doom-bg-alt: #dfdfdf;
+    --color-doom-bg-hover: #d5d5d5;
+    --color-doom-bg-dark: #f5f5f5;
+    --color-doom-surface: #dfdfdf;
+    --color-doom-card: #ededed;
+    --color-doom-border: #c5c8cc;
+    --color-doom-border-light: #9ca3af;
+    --color-doom-fg: #383a42;
+    --color-doom-fg-light: #222221;
+    --color-doom-fg-dark: #5c6370;
+    --color-doom-blue: #4c9ef0;
+    --color-doom-blue-hover: #4197e6;
+    --color-doom-blue-muted: #2d74be;
+    --color-doom-green: #7bae56;
+    --color-doom-green-hover: #79a454;
+    --color-doom-red: #f76561;
+    --color-doom-red-hover: #ef4d50;
+    --color-doom-yellow: #dca556;
+    --color-doom-orange: #d3a456;
+    --color-doom-magenta: #bc5fcc;
+    --color-doom-cyan: #31bfeb;
+    --color-doom-violet: #b05cc8;
+  }
 }
 
 * {
@@ -141,16 +172,16 @@ html, body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #21242b;
+  background: var(--color-doom-bg-alt);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3f444a;
+  background: var(--color-doom-border);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #51afef;
+  background: var(--color-doom-blue);
 }
 
 /* Connection Status Dot Animations */
@@ -163,24 +194,24 @@ html, body {
 }
 
 .dot.connected {
-  background-color: #98be65;
-  box-shadow: 0 0 10px rgba(152, 190, 101, 0.8), 0 0 2px #98be65;
+  background-color: var(--color-doom-green);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-doom-green) 80%, transparent), 0 0 2px var(--color-doom-green);
 }
 
 .dot.disconnected {
-  background-color: #ff6c6b;
-  box-shadow: 0 0 8px rgba(255, 108, 107, 0.6);
+  background-color: var(--color-doom-red);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-doom-red) 60%, transparent);
 }
 
 .dot.connecting {
-  background-color: #ff6c6b;
-  box-shadow: 0 0 8px rgba(255, 108, 107, 0.6);
+  background-color: var(--color-doom-red);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-doom-red) 60%, transparent);
   animation: pulse-dot 1.2s infinite ease-in-out;
 }
 
 .dot.paused {
-  background-color: #51afef;
-  box-shadow: 0 0 8px rgba(81, 175, 239, 0.6);
+  background-color: var(--color-doom-blue);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-doom-blue) 60%, transparent);
 }
 
 @keyframes pulse-dot {
@@ -193,41 +224,41 @@ html, body {
 #terminal-container {
   min-height: 0;
   touch-action: none;
-  background-color: var(--color-doom-bg-dark, #1b2229);
+  background-color: var(--color-doom-bg-dark);
 }
 
 #terminal {
   width: 100%;
   height: 100%;
   touch-action: none;
-  background-color: #1b2229;
+  background-color: var(--color-doom-bg-dark);
 }
 
 .xterm {
   padding: 4px 6px;
   height: 100%;
   touch-action: none;
-  background-color: #1b2229;
+  background-color: var(--color-doom-bg-dark);
 }
 
 .xterm .xterm-viewport {
-  background-color: #1b2229 !important;
+  background-color: var(--color-doom-bg-dark) !important;
   overflow-y: auto;
   touch-action: none;
 }
 
 .xterm .xterm-screen {
-  background-color: #1b2229;
+  background-color: var(--color-doom-bg-dark);
 }
 
 .xterm-rows {
-  background-color: #1b2229;
+  background-color: var(--color-doom-bg-dark);
 }
 
 /* Reliable cursor blinking animations matching Doom One theme */
 @keyframes agy-cursor-blink-bar {
   0%, 100% {
-    box-shadow: 2px 0 0 #51afef inset;
+    box-shadow: 2px 0 0 var(--color-doom-blue) inset;
   }
   50% {
     box-shadow: none;
@@ -236,8 +267,8 @@ html, body {
 
 @keyframes agy-cursor-blink-block {
   0%, 100% {
-    background-color: #51afef;
-    color: #282c34;
+    background-color: var(--color-doom-blue);
+    color: var(--color-doom-bg-dark);
   }
   50% {
     background-color: transparent;
@@ -247,7 +278,7 @@ html, body {
 
 @keyframes agy-cursor-blink-underline {
   0%, 100% {
-    border-bottom: 1px solid #51afef;
+    border-bottom: 1px solid var(--color-doom-blue);
   }
   50% {
     border-bottom: 1px solid transparent;
@@ -330,7 +361,7 @@ html, body {
   padding: 8px 14px;
   font-size: 0.82rem;
   font-weight: 600;
-  color: #5B6268;
+  color: var(--color-doom-fg-dark);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -343,14 +374,14 @@ html, body {
 }
 
 .root-tab:hover {
-  color: #bbc2cf;
-  background-color: rgba(81, 175, 239, 0.08);
+  color: var(--color-doom-fg);
+  background-color: color-mix(in srgb, var(--color-doom-blue) 8%, transparent);
 }
 
 .root-tab.active {
-  color: #51afef;
-  border-bottom-color: #51afef;
-  background-color: rgba(81, 175, 239, 0.12);
+  color: var(--color-doom-blue);
+  border-bottom-color: var(--color-doom-blue);
+  background-color: color-mix(in srgb, var(--color-doom-blue) 12%, transparent);
 }
 
 .picker-item {
@@ -359,27 +390,27 @@ html, body {
   gap: 8px;
   padding: 7px 12px;
   font-size: 0.84rem;
-  color: #bbc2cf;
+  color: var(--color-doom-fg);
   cursor: pointer;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-doom-fg) 6%, transparent);
   transition: background-color 0.12s, color 0.12s;
   border-left: 3px solid transparent;
 }
 
 .picker-item:hover {
-  background-color: #21242b;
-  color: #DFDFDF;
+  background-color: var(--color-doom-bg-alt);
+  color: var(--color-doom-fg-light);
 }
 
 .picker-item.active {
-  background-color: rgba(81, 175, 239, 0.15);
-  border-left-color: #51afef;
-  color: #46D9FF;
+  background-color: color-mix(in srgb, var(--color-doom-blue) 15%, transparent);
+  border-left-color: var(--color-doom-blue);
+  color: var(--color-doom-blue-hover);
 }
 
 .picker-item-icon {
   font-size: 0.95rem;
-  color: #51afef;
+  color: var(--color-doom-blue);
 }
 
 .picker-item-name {
@@ -391,14 +422,14 @@ html, body {
 
 .picker-check {
   font-size: 0.85rem;
-  color: #51afef;
+  color: var(--color-doom-blue);
   font-weight: bold;
 }
 
 .picker-empty, .picker-loading {
   padding: 16px;
   font-size: 0.82rem;
-  color: #5B6268;
+  color: var(--color-doom-fg-dark);
   text-align: center;
 }
 

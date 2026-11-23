@@ -57,10 +57,10 @@ export function toggleFabMenu(forceState = null) {
 
   if (isFabOpen) {
     fabMenu.classList.remove('hidden');
-    btnFab.classList.add('ring-2', 'ring-[#51afef]', 'ring-offset-2', 'ring-offset-[#282c34]');
+    btnFab.classList.add('ring-2', 'ring-doom-blue', 'ring-offset-2', 'ring-offset-doom-bg');
   } else {
     fabMenu.classList.add('hidden');
-    btnFab.classList.remove('ring-2', 'ring-[#51afef]', 'ring-offset-2', 'ring-offset-[#282c34]');
+    btnFab.classList.remove('ring-2', 'ring-doom-blue', 'ring-offset-2', 'ring-offset-doom-bg');
   }
 }
 

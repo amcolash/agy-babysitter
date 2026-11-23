@@ -397,10 +397,10 @@ export function sortSessionsByCustomOrder(sessions) {
 
 function renderStatusIcon(isActive, notif) {
   if (notif) {
-    return `<span class="status-icon-container w-3.5 h-3.5 flex-shrink-0 text-[#ECBE7B] flex items-center justify-center animate-pulse" title="${notif === "input" ? "Waiting for input" : "Turn completed"}"><svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg></span>`;
+    return `<span class="status-icon-container w-3.5 h-3.5 flex-shrink-0 text-doom-yellow flex items-center justify-center animate-pulse" title="${notif === "input" ? "Waiting for input" : "Turn completed"}"><svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg></span>`;
   }
   return `<span class="status-icon-container w-2 h-2 rounded-full flex-shrink-0 ${
-    isActive ? "bg-[#98be65] shadow-[0_0_6px_rgba(152,190,101,0.8)]" : "bg-[#5B6268]/50"
+    isActive ? "bg-doom-green shadow-[0_0_6px_color-mix(in_srgb,var(--color-doom-green)_80%,transparent)]" : "bg-doom-fg-dark/50"
   }"></span>`;
 }
 
@@ -651,7 +651,7 @@ function renderDesktopTabs() {
 
   if (activeSessionsList.length === 0) {
     desktopTabsList.innerHTML = `
-      <span class="text-xs text-[#5B6268] italic px-2 flex items-center">No active sessions</span>
+      <span class="text-xs text-doom-fg-dark italic px-2 flex items-center">No active sessions</span>
     `;
     return;
   }
@@ -662,16 +662,16 @@ function renderDesktopTabs() {
     const tab = document.createElement("div");
 
     let tabClasses =
-      "session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-[#3f444a] ";
+      "session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-doom-border ";
     if (isActive) {
-      const topBorder = notif ? "border-t-[#ECBE7B]" : "border-t-[#51afef]";
-      tabClasses += `bg-[#1b2229] text-[#DFDFDF] font-bold border-t-2 ${topBorder} border-b-0`;
+      const topBorder = notif ? "border-t-doom-yellow" : "border-t-doom-blue";
+      tabClasses += `bg-doom-bg-dark text-doom-fg-light font-bold border-t-2 ${topBorder} border-b-0`;
     } else if (notif) {
       tabClasses +=
-        "bg-[#282c34] text-[#DFDFDF] font-medium border-t-2 border-t-[#ECBE7B]/80 border-b border-b-[#3f444a] hover:bg-[#2d3139]";
+        "bg-doom-bg text-doom-fg-light font-medium border-t-2 border-t-doom-yellow/80 border-b border-b-doom-border hover:bg-doom-bg-hover";
     } else {
       tabClasses +=
-        "bg-[#21242b] text-[#5B6268] hover:text-[#DFDFDF] hover:bg-[#282c34] border-t-2 border-t-transparent border-b border-b-[#3f444a]";
+        "bg-doom-bg-alt text-doom-fg-dark hover:text-doom-fg-light hover:bg-doom-bg border-t-2 border-t-transparent border-b border-b-doom-border";
     }
     tab.className = tabClasses;
     tab.dataset.sessionName = session.name;
@@ -681,13 +681,13 @@ function renderDesktopTabs() {
 
     tab.innerHTML = `
       ${renderStatusIcon(isActive, notif)}
-      <span class="tracking-tight truncate ${isActive ? "text-[#51afef]" : notif ? "text-[#DFDFDF]" : ""}">${displayName}</span>
+      <span class="tracking-tight truncate ${isActive ? "text-doom-blue" : notif ? "text-doom-fg-light" : ""}">${displayName}</span>
       <button
         type="button"
         draggable="false"
         title="Close session ${session.name} (Ctrl+W / Ctrl+D)"
         aria-label="Close session ${session.name}"
-        class="btn-tab-close p-0.5 rounded text-[#5B6268] hover:text-[#ff6c6b] hover:bg-[#ff6c6b]/15 active:bg-[#ff6c6b]/30 transition flex-shrink-0 cursor-pointer ml-1"
+        class="btn-tab-close p-0.5 rounded text-doom-fg-dark hover:text-doom-red hover:bg-doom-red/15 active:bg-doom-red/30 transition flex-shrink-0 cursor-pointer ml-1"
       >
         <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -715,7 +715,7 @@ function renderDesktopTabs() {
       tab.classList.remove("opacity-40");
       if (desktopTabsList) {
         desktopTabsList.querySelectorAll(".session-tab").forEach((t) => {
-          t.classList.remove("border-l-2", "border-l-[#51afef]", "border-r-2", "border-r-[#51afef]");
+          t.classList.remove("border-l-2", "border-l-doom-blue", "border-r-2", "border-r-doom-blue");
         });
       }
     });
@@ -729,21 +729,21 @@ function renderDesktopTabs() {
       const isBefore = e.clientX < rect.left + rect.width / 2;
 
       if (isBefore) {
-        tab.classList.add("border-l-2", "border-l-[#51afef]");
-        tab.classList.remove("border-r-2", "border-r-[#51afef]");
+        tab.classList.add("border-l-2", "border-l-doom-blue");
+        tab.classList.remove("border-r-2", "border-r-doom-blue");
       } else {
-        tab.classList.add("border-r-2", "border-r-[#51afef]");
-        tab.classList.remove("border-l-2", "border-l-[#51afef]");
+        tab.classList.add("border-r-2", "border-r-doom-blue");
+        tab.classList.remove("border-l-2", "border-l-doom-blue");
       }
     });
 
     tab.addEventListener("dragleave", () => {
-      tab.classList.remove("border-l-2", "border-l-[#51afef]", "border-r-2", "border-r-[#51afef]");
+      tab.classList.remove("border-l-2", "border-l-doom-blue", "border-r-2", "border-r-doom-blue");
     });
 
     tab.addEventListener("drop", (e) => {
       e.preventDefault();
-      tab.classList.remove("border-l-2", "border-l-[#51afef]", "border-r-2", "border-r-[#51afef]");
+      tab.classList.remove("border-l-2", "border-l-doom-blue", "border-r-2", "border-r-doom-blue");
 
       const sourceName = draggedSessionName || e.dataTransfer.getData("text/plain");
       const targetName = session.name;
@@ -806,7 +806,7 @@ function renderDrawerSessions() {
 
   if (activeSessionsList.length === 0) {
     drawerSessionsList.innerHTML = `
-      <div class="text-xs text-[#5B6268] p-4 text-center bg-[#1b2229] border border-[#3f444a] rounded-lg">
+      <div class="text-xs text-doom-fg-dark p-4 text-center bg-doom-bg-dark border border-doom-border rounded-lg">
         No active sessions
       </div>
     `;
@@ -821,11 +821,11 @@ function renderDrawerSessions() {
 
     let itemClasses = "group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none ";
     if (isActive) {
-      itemClasses += notif ? "bg-[#ECBE7B]/15 border-[#ECBE7B]/60 shadow-sm" : "bg-[#51afef]/10 border-[#51afef]/50 shadow-sm";
+      itemClasses += notif ? "bg-doom-yellow/15 border-doom-yellow/60 shadow-sm" : "bg-doom-blue/10 border-doom-blue/50 shadow-sm";
     } else if (notif) {
-      itemClasses += "bg-[#ECBE7B]/10 border-[#ECBE7B]/40 hover:bg-[#ECBE7B]/15";
+      itemClasses += "bg-doom-yellow/10 border-doom-yellow/40 hover:bg-doom-yellow/15";
     } else {
-      itemClasses += "bg-[#1b2229] border-[#3f444a] hover:border-[#51afef]/40 hover:bg-[#1b2229]/80";
+      itemClasses += "bg-doom-bg-dark border-doom-border hover:border-doom-blue/40 hover:bg-doom-bg-dark/80";
     }
     item.className = itemClasses;
 
@@ -836,17 +836,17 @@ function renderDrawerSessions() {
         ${renderStatusIcon(isActive, notif)}
         <div class="flex flex-col min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs md:text-sm font-bold ${isActive ? (notif ? "text-[#ECBE7B]" : "text-[#51afef]") : notif ? "text-[#DFDFDF]" : "text-[#DFDFDF]"} truncate">${displayName}</span>
-            ${isActive ? (notif ? '<span class="text-[9px] uppercase px-1 py-0.2 bg-[#ECBE7B]/20 text-[#ECBE7B] rounded font-semibold">Alert</span>' : '<span class="text-[9px] uppercase px-1 py-0.2 bg-[#51afef]/20 text-[#51afef] rounded font-semibold">Active</span>') : notif ? '<span class="text-[9px] uppercase px-1 py-0.2 bg-[#ECBE7B]/20 text-[#ECBE7B] rounded font-semibold">Alert</span>' : ""}
+            <span class="text-xs md:text-sm font-bold ${isActive ? (notif ? "text-doom-yellow" : "text-doom-blue") : notif ? "text-doom-fg-light" : "text-doom-fg-light"} truncate">${displayName}</span>
+            ${isActive ? (notif ? '<span class="text-[9px] uppercase px-1 py-0.2 bg-doom-yellow/20 text-doom-yellow rounded font-semibold">Alert</span>' : '<span class="text-[9px] uppercase px-1 py-0.2 bg-doom-blue/20 text-doom-blue rounded font-semibold">Active</span>') : notif ? '<span class="text-[9px] uppercase px-1 py-0.2 bg-doom-yellow/20 text-doom-yellow rounded font-semibold">Alert</span>' : ""}
           </div>
-          <span class="text-[11px] text-[#5B6268] truncate">${session.cwd || session.path || "default"}</span>
+          <span class="text-[11px] text-doom-fg-dark truncate">${session.cwd || session.path || "default"}</span>
         </div>
       </div>
       <button
         type="button"
         title="Terminate session (Ctrl+W / Ctrl+D)"
         aria-label="Terminate session ${session.name}"
-        class="btn-kill-session p-1.5 rounded text-[#5B6268] hover:text-[#ff6c6b] hover:bg-[#ff6c6b]/10 active:bg-[#ff6c6b]/20 transition flex-shrink-0 cursor-pointer"
+        class="btn-kill-session p-1.5 rounded text-doom-fg-dark hover:text-doom-red hover:bg-doom-red/10 active:bg-doom-red/20 transition flex-shrink-0 cursor-pointer"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -876,20 +876,20 @@ export function updateSessionTabIcons() {
       const notif = getSessionNotification(name);
 
       if (isActive) {
-        const topBorder = notif ? "border-t-[#ECBE7B]" : "border-t-[#51afef]";
+        const topBorder = notif ? "border-t-doom-yellow" : "border-t-doom-blue";
         tab.className =
-          `session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-[#3f444a] bg-[#1b2229] text-[#DFDFDF] font-bold border-t-2 ${topBorder} border-b-0`;
+          `session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-doom-border bg-doom-bg-dark text-doom-fg-light font-bold border-t-2 ${topBorder} border-b-0`;
       } else if (notif) {
         tab.className =
-          "session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-[#3f444a] bg-[#282c34] text-[#DFDFDF] font-medium border-t-2 border-t-[#ECBE7B]/80 border-b border-b-[#3f444a] hover:bg-[#2d3139]";
+          "session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-doom-border bg-doom-bg text-doom-fg-light font-medium border-t-2 border-t-doom-yellow/80 border-b border-b-doom-border hover:bg-doom-bg-hover";
       } else {
         tab.className =
-          "session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-[#3f444a] bg-[#21242b] text-[#5B6268] hover:text-[#DFDFDF] hover:bg-[#282c34] border-t-2 border-t-transparent border-b border-b-[#3f444a]";
+          "session-tab group flex items-center gap-2 px-3 py-1.5 text-xs transition cursor-pointer select-none max-w-[240px] flex-shrink-0 border-r border-doom-border bg-doom-bg-alt text-doom-fg-dark hover:text-doom-fg-light hover:bg-doom-bg border-t-2 border-t-transparent border-b border-b-doom-border";
       }
 
       const label = tab.querySelector("span.tracking-tight");
       if (label) {
-        label.className = `tracking-tight truncate ${isActive ? (notif ? "text-[#ECBE7B]" : "text-[#51afef]") : notif ? "text-[#DFDFDF]" : ""}`;
+        label.className = `tracking-tight truncate ${isActive ? (notif ? "text-doom-yellow" : "text-doom-blue") : notif ? "text-doom-fg-light" : ""}`;
         label.textContent = getSessionDisplayName(name);
       }
 
@@ -910,13 +910,13 @@ export function updateSessionTabIcons() {
 
       if (isActive) {
         item.className =
-          `group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none ${notif ? "bg-[#ECBE7B]/15 border-[#ECBE7B]/60 shadow-sm" : "bg-[#51afef]/10 border-[#51afef]/50 shadow-sm"}`;
+          `group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none ${notif ? "bg-doom-yellow/15 border-doom-yellow/60 shadow-sm" : "bg-doom-blue/10 border-doom-blue/50 shadow-sm"}`;
       } else if (notif) {
         item.className =
-          "group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none bg-[#ECBE7B]/10 border-[#ECBE7B]/40 hover:bg-[#ECBE7B]/15";
+          "group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none bg-doom-yellow/10 border-doom-yellow/40 hover:bg-doom-yellow/15";
       } else {
         item.className =
-          "group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none bg-[#1b2229] border-[#3f444a] hover:border-[#51afef]/40 hover:bg-[#1b2229]/80";
+          "group flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer select-none bg-doom-bg-dark border-doom-border hover:border-doom-blue/40 hover:bg-doom-bg-dark/80";
       }
 
       const titleSpan = item.querySelector("span.font-bold");
@@ -948,11 +948,11 @@ export function updateSessionTabIcons() {
   if (drawerSessionCount) {
     if (bgNotifCount > 0) {
       drawerSessionCount.className =
-        "text-[10px] px-1.5 py-0.5 rounded bg-[#ECBE7B]/15 text-[#ECBE7B] border border-[#ECBE7B]/40 font-bold";
+        "text-[10px] px-1.5 py-0.5 rounded bg-doom-yellow/15 text-doom-yellow border border-doom-yellow/40 font-bold";
       drawerSessionCount.textContent = `${activeSessionsList.length} • ${bgNotifCount} alert${bgNotifCount > 1 ? "s" : ""}`;
     } else {
       drawerSessionCount.className =
-        "text-[10px] px-1.5 py-0.5 rounded bg-[#1b2229] text-[#5B6268] border border-[#3f444a]";
+        "text-[10px] px-1.5 py-0.5 rounded bg-doom-bg-dark text-doom-fg-dark border border-doom-border";
       drawerSessionCount.textContent = String(activeSessionsList.length);
     }
   }
@@ -981,15 +981,15 @@ export function updateSessionTabIcons() {
   if (headerSessionBadge) {
     const currentNotif = current ? getSessionNotification(current) : null;
     if (currentNotif || bgNotifCount > 0) {
-      headerSessionBadge.classList.add("border-[#ECBE7B]/60", "shadow-[0_0_6px_rgba(236,190,123,0.25)]");
-      headerSessionBadge.classList.remove("border-[#3f444a]");
+      headerSessionBadge.classList.add("border-doom-yellow/60", "shadow-[0_0_6px_color-mix(in_srgb,var(--color-doom-yellow)_25%,transparent)]");
+      headerSessionBadge.classList.remove("border-doom-border");
       const details = [];
       if (currentNotif) details.push(`Current: ${currentNotif === "input" ? "Input Needed" : "Done"}`);
       if (bgNotifCount > 0) details.push(`${bgNotifCount} background alert${bgNotifCount > 1 ? "s" : ""}`);
       headerSessionBadge.title = `${details.join(" • ")} - click to switch`;
     } else {
-      headerSessionBadge.classList.add("border-[#3f444a]");
-      headerSessionBadge.classList.remove("border-[#ECBE7B]/60", "shadow-[0_0_6px_rgba(236,190,123,0.25)]");
+      headerSessionBadge.classList.add("border-doom-border");
+      headerSessionBadge.classList.remove("border-doom-yellow/60", "shadow-[0_0_6px_color-mix(in_srgb,var(--color-doom-yellow)_25%,transparent)]");
       headerSessionBadge.title = "Click to switch sessions";
     }
   }

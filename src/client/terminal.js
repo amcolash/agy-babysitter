@@ -59,6 +59,67 @@ const initialFontSize = getSavedTerminalFontSize();
 
 let lastSelection = '';
 
+export const DOOM_ONE_DARK_THEME = {
+  foreground: "#bbc2cf",
+  background: "#1b2229",
+  cursor: "#51afef",
+  cursorAccent: "#282c34",
+  selectionForeground: "#DFDFDF",
+  selectionBackground: "#3f444a",
+  // 16 ANSI Colors matching Doom One
+  black: "#282c34",
+  brightBlack: "#5b6268",
+  red: "#ff6c6b",
+  brightRed: "#ff6655",
+  green: "#98be65",
+  brightGreen: "#99bb66",
+  yellow: "#ECBE7B",
+  brightYellow: "#ECBE7B",
+  blue: "#51afef",
+  brightBlue: "#51afef",
+  magenta: "#c678dd",
+  brightMagenta: "#c678dd",
+  cyan: "#46D9FF",
+  brightCyan: "#46D9FF",
+  white: "#DFDFDF",
+  brightWhite: "#ffffff",
+};
+
+export const DOOM_ONE_LIGHT_THEME = {
+  foreground: "#222221",
+  background: "#f5f5f5",
+  cursor: "#4c9ef0",
+  cursorAccent: "#f5f5f5",
+  selectionForeground: "#222221",
+  selectionBackground: "#9cb9d6",
+  // 16 ANSI Colors matching Doom One Light (kitty)
+  black: "#222221",
+  brightBlack: "#5c6370",
+  red: "#f76561",
+  brightRed: "#ef4d50",
+  green: "#7bae56",
+  brightGreen: "#79a454",
+  yellow: "#dca556",
+  brightYellow: "#d3a456",
+  blue: "#4c9ef0",
+  brightBlue: "#4197e6",
+  magenta: "#bc5fcc",
+  brightMagenta: "#b05cc8",
+  cyan: "#31bfeb",
+  brightCyan: "#31bae0",
+  white: "#6a6d75",
+  brightWhite: "#383a42",
+};
+
+const colorSchemeQuery =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-color-scheme: light)")
+    : null;
+
+function getSystemTerminalTheme() {
+  return colorSchemeQuery?.matches ? DOOM_ONE_LIGHT_THEME : DOOM_ONE_DARK_THEME;
+}
+
 export const term = new Terminal({
   cursorBlink: true,
   cursorStyle: "bar",
@@ -67,34 +128,25 @@ export const term = new Terminal({
   fontSize: initialFontSize,
   fontFamily:
     '"SauceCodePro Nerd Font Mono", "SauceCodePro Nerd Font", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-  theme: {
-    foreground: "#bbc2cf",
-    background: "#1b2229",
-    cursor: "#51afef",
-    cursorAccent: "#282c34",
-    selectionForeground: "#DFDFDF",
-    selectionBackground: "#3f444a",
-    // 16 ANSI Colors matching Doom One
-    black: "#282c34",
-    brightBlack: "#5b6268",
-    red: "#ff6c6b",
-    brightRed: "#ff6655",
-    green: "#98be65",
-    brightGreen: "#99bb66",
-    yellow: "#ECBE7B",
-    brightYellow: "#ECBE7B",
-    blue: "#51afef",
-    brightBlue: "#51afef",
-    magenta: "#c678dd",
-    brightMagenta: "#c678dd",
-    cyan: "#46D9FF",
-    brightCyan: "#46D9FF",
-    white: "#DFDFDF",
-    brightWhite: "#ffffff",
-  },
+  theme: getSystemTerminalTheme(),
   allowProposedApi: true,
   scrollback: 50000,
 });
+
+export function applySystemTerminalTheme() {
+  term.options.theme = getSystemTerminalTheme();
+  if (term.rows) {
+    term.refresh(0, term.rows - 1);
+  }
+}
+
+if (colorSchemeQuery) {
+  if (typeof colorSchemeQuery.addEventListener === "function") {
+    colorSchemeQuery.addEventListener("change", applySystemTerminalTheme);
+  } else if (typeof colorSchemeQuery.addListener === "function") {
+    colorSchemeQuery.addListener(applySystemTerminalTheme);
+  }
+}
 
 export const fitAddon = new FitAddon();
 term.loadAddon(fitAddon);

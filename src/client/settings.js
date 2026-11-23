@@ -146,9 +146,9 @@ function syncUiFromSettings() {
     const style = btn.dataset.cursorStyle;
     const isActive = (currentSettings.cursorStyle || 'bar') === style;
     if (isActive) {
-      btn.className = 'btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#51afef]/15 border border-[#51afef] text-xs font-bold text-[#51afef] shadow-sm transition cursor-pointer';
+      btn.className = 'btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-blue/15 border border-doom-blue text-xs font-bold text-doom-blue shadow-sm transition cursor-pointer';
     } else {
-      btn.className = 'btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#1b2229] border border-[#3f444a] text-xs text-[#bbc2cf] hover:text-[#DFDFDF] hover:border-[#51afef]/60 transition cursor-pointer';
+      btn.className = 'btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg hover:text-doom-fg-light hover:border-doom-blue/60 transition cursor-pointer';
     }
   });
 }

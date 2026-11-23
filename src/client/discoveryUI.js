@@ -60,23 +60,23 @@ function renderKnownServers() {
   if (!knownServersList) return;
   const servers = getSavedServers();
   if (servers.length === 0) {
-    knownServersList.innerHTML = `<div class="p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] text-center text-[#5B6268]">No known local servers yet</div>`;
+    knownServersList.innerHTML = `<div class="p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border text-center text-doom-fg-dark">No known local servers yet</div>`;
     return;
   }
 
   knownServersList.innerHTML = servers
     .map(
       (srv) => `
-    <div class="flex items-center justify-between p-2 rounded-lg bg-[#1b2229] border border-[#3f444a] hover:border-[#51afef]/50 transition">
+    <div class="flex items-center justify-between p-2 rounded-lg bg-doom-bg-dark border border-doom-border hover:border-doom-blue/50 transition">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="w-2 h-2 rounded-full bg-[#51afef] shrink-0"></span>
-        <span class="font-mono text-xs text-[#DFDFDF] truncate">${srv}</span>
+        <span class="w-2 h-2 rounded-full bg-doom-blue shrink-0"></span>
+        <span class="font-mono text-xs text-doom-fg-light truncate">${srv}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           data-host="${srv}"
-          class="btn-probe-server px-2.5 py-1 rounded bg-[#21242b] hover:bg-[#51afef] hover:text-[#1b2229] text-[#DFDFDF] text-[11px] font-bold border border-[#3f444a] transition cursor-pointer"
+          class="btn-probe-server px-2.5 py-1 rounded bg-doom-bg-alt hover:bg-doom-blue hover:text-doom-bg-dark text-doom-fg-light text-[11px] font-bold border border-doom-border transition cursor-pointer"
         >
           Connect
         </button>

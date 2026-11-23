@@ -57,13 +57,13 @@ export async function loadRecentSessions() {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className =
-        'recent-session-chip group flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#1b2229] hover:bg-[#282c34] border border-[#3f444a] hover:border-[#51afef] transition duration-150 text-left cursor-pointer active:scale-95';
+        'recent-session-chip group flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-doom-bg-dark hover:bg-doom-bg border border-doom-border hover:border-doom-blue transition duration-150 text-left cursor-pointer active:scale-95';
       chip.title = `${folderBase} (${session.cwd})`;
       chip.innerHTML = `
-        <span class="text-sm text-[#51afef]">📁</span>
+        <span class="text-sm text-doom-blue">📁</span>
         <div class="flex flex-col min-w-0">
-          <span class="text-xs font-bold text-[#DFDFDF] group-hover:text-[#51afef] truncate">${folderBase}</span>
-          <span class="text-[10px] text-[#5B6268] font-mono truncate max-w-[140px] sm:max-w-[200px]">${session.displayPath || session.cwd}</span>
+          <span class="text-xs font-bold text-doom-fg-light group-hover:text-doom-blue truncate">${folderBase}</span>
+          <span class="text-[10px] text-doom-fg-dark font-mono truncate max-w-[140px] sm:max-w-[200px]">${session.displayPath || session.cwd}</span>
         </div>
       `;
 
@@ -168,7 +168,7 @@ export function closeModal() {
 }
 
 export async function loadAllowedDirectories(recentList = null) {
-  pickerFolderList.innerHTML = '<div class="picker-loading text-xs text-[#5B6268] p-3 text-center">Loading allowed directories...</div>';
+  pickerFolderList.innerHTML = '<div class="picker-loading text-xs text-doom-fg-dark p-3 text-center">Loading allowed directories...</div>';
   try {
     const data = await safeFetchJson('/api/directories');
     allowedRoots = data.roots || [];
@@ -220,7 +220,7 @@ export async function loadAllowedDirectories(recentList = null) {
     renderRootTabs();
     renderFolderList();
   } catch (err) {
-    pickerFolderList.innerHTML = `<div class="picker-empty text-xs text-[#ff6c6b] p-3 text-center">${err.message}</div>`;
+    pickerFolderList.innerHTML = `<div class="picker-empty text-xs text-doom-red p-3 text-center">${err.message}</div>`;
   }
 }
 
@@ -382,7 +382,7 @@ function renderFolderList() {
   pickerFolderList.innerHTML = '';
 
   if (!activeRoot && allowedRoots.length === 0) {
-    pickerFolderList.innerHTML = '<div class="picker-empty text-xs text-[#5B6268] p-3 text-center">No allowed directories found</div>';
+    pickerFolderList.innerHTML = '<div class="picker-empty text-xs text-doom-fg-dark p-3 text-center">No allowed directories found</div>';
     return;
   }
 
@@ -448,7 +448,7 @@ function renderFolderList() {
 
   if (foldersToDisplay.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'picker-empty text-xs text-[#5B6268] p-3 text-center';
+    empty.className = 'picker-empty text-xs text-doom-fg-dark p-3 text-center';
     empty.textContent = query
       ? `No folders matching "${query}"`
       : `No subdirectories found in ${activeRoot ? activeRoot.name : 'selected root'}`;
@@ -462,9 +462,9 @@ function renderFolderList() {
     item.className = `picker-item ${isSelected ? 'active' : ''}`;
     item.dataset.folderPath = folder.path;
 
-    const checkIcon = isSelected ? '<span class="picker-check ml-auto text-xs text-[#51afef] font-bold">✓</span>' : '';
+    const checkIcon = isSelected ? '<span class="picker-check ml-auto text-xs text-doom-blue font-bold">✓</span>' : '';
     const rootBadge = query && folder.rootName
-      ? `<span class="text-[10px] text-[#5B6268] font-mono shrink-0 bg-[#1b2229] border border-[#3f444a] px-1.5 py-0.5 rounded ml-auto">${folder.rootName}</span>`
+      ? `<span class="text-[10px] text-doom-fg-dark font-mono shrink-0 bg-doom-bg-dark border border-doom-border px-1.5 py-0.5 rounded ml-auto">${folder.rootName}</span>`
       : '';
 
     item.innerHTML = `

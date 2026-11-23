@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="h-full bg-[#282c34]">
+<html lang="en" class="h-full bg-doom-bg">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -9,12 +9,13 @@
     <title>agy</title>
 
     <meta name="darkreader-lock" />
-    <meta name="color-scheme" content="only dark" />
+    <meta name="color-scheme" content="dark light" />
 
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta name="theme-color" content="#21242b" />
+    <meta name="theme-color" content="#21242b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#dfdfdf" media="(prefers-color-scheme: light)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,7 +27,7 @@
 
     <link rel="stylesheet" href="/src/client/style.css" />
   </head>
-  <body class="h-full w-full bg-[#282c34] text-[#bbc2cf] font-mono antialiased overflow-hidden">
+  <body class="h-full w-full bg-doom-bg text-doom-fg font-mono antialiased overflow-hidden">
     <!-- Slide-over Sessions Drawer (mobile only) -->
     <div
       id="drawer-backdrop"
@@ -35,16 +36,16 @@
 
     <aside
       id="sessions-drawer"
-      class="md:hidden fixed inset-y-0 left-0 w-72 sm:w-80 max-w-[85vw] bg-[#21242b] border-r border-[#3f444a] rounded-r-2xl shadow-2xl z-50 flex flex-col justify-between overflow-hidden"
+      class="md:hidden fixed inset-y-0 left-0 w-72 sm:w-80 max-w-[85vw] bg-doom-bg-alt border-r border-doom-border rounded-r-2xl shadow-2xl z-50 flex flex-col justify-between overflow-hidden"
       aria-label="Sessions Menu"
     >
       <!-- Drawer Header -->
-      <div class="p-3.5 sm:p-4 border-b border-[#3f444a] flex items-center justify-between">
+      <div class="p-3.5 sm:p-4 border-b border-doom-border flex items-center justify-between">
         <div class="flex items-center gap-3">
           <button
             id="btn-close-drawer"
             type="button"
-            class="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1b2229] hover:bg-[#282c34] active:bg-[#3f444a] border border-[#3f444a] hover:border-[#51afef]/60 text-[#bbc2cf] hover:text-[#51afef] transition shadow-sm shadow-black/40 cursor-pointer backdrop-blur-xs touch-manipulation focus:outline-none focus:ring-1 focus:ring-[#51afef]"
+            class="flex items-center justify-center w-8 h-8 rounded-lg bg-doom-bg-dark hover:bg-doom-bg active:bg-doom-border border border-doom-border hover:border-doom-blue/60 text-doom-fg hover:text-doom-blue transition shadow-sm shadow-black/40 cursor-pointer backdrop-blur-xs touch-manipulation focus:outline-none focus:ring-1 focus:ring-doom-blue"
             aria-label="Close drawer"
             title="Close menu"
           >
@@ -53,10 +54,10 @@
             </svg>
           </button>
           <div class="flex items-center gap-2">
-            <div class="w-6 h-6 rounded-md bg-[#1b2229] border border-[#3f444a] flex items-center justify-center text-[#51afef] font-bold text-[11px]">
+            <div class="w-6 h-6 rounded-md bg-doom-bg-dark border border-doom-border flex items-center justify-center text-doom-blue font-bold text-[11px]">
               agy
             </div>
-            <h2 class="text-sm font-bold text-[#DFDFDF]">Sessions</h2>
+            <h2 class="text-sm font-bold text-doom-fg-light">Sessions</h2>
           </div>
         </div>
       </div>
@@ -67,7 +68,7 @@
         <button
           id="btn-drawer-new-session"
           title="New Session (Ctrl+T / Ctrl+N / Ctrl+Shift+Enter)"
-          class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs md:text-sm font-bold transition shadow-sm shadow-black/40 cursor-pointer"
+          class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs md:text-sm font-bold transition shadow-sm shadow-black/40 cursor-pointer"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -78,8 +79,8 @@
         <!-- Active Sessions Section -->
         <div class="flex flex-col gap-2 mt-1">
           <div class="flex items-center justify-between px-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#5B6268]">Active Sessions</span>
-            <span id="drawer-session-count" class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b2229] text-[#5B6268] border border-[#3f444a]">0</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Active Sessions</span>
+            <span id="drawer-session-count" class="text-[10px] px-1.5 py-0.5 rounded bg-doom-bg-dark text-doom-fg-dark border border-doom-border">0</span>
           </div>
 
           <!-- Vertical Session List Container -->
@@ -90,43 +91,43 @@
       </div>
 
         <!-- Drawer Quota Monitor Section -->
-        <div id="drawer-quota-container" class="hidden flex flex-col gap-2 p-3 bg-[#1b2229] border-t border-[#3f444a]">
-          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#5B6268]">
+        <div id="drawer-quota-container" class="hidden flex flex-col gap-2 p-3 bg-doom-bg-dark border-t border-doom-border">
+          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-doom-fg-dark">
             <span>Usage & Quota</span>
-            <span id="drawer-quota-model" class="text-xs text-[#51afef] font-mono lowercase truncate max-w-[150px]"></span>
+            <span id="drawer-quota-model" class="text-xs text-doom-blue font-mono lowercase truncate max-w-[150px]"></span>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <!-- Daily Left -->
-            <div class="flex flex-col gap-1.5 p-2 rounded-lg bg-[#21242b] border border-[#3f444a]">
+            <div class="flex flex-col gap-1.5 p-2 rounded-lg bg-doom-bg-alt border border-doom-border">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-[#bbc2cf]">Daily Left</span>
-                <span id="drawer-daily-text" class="text-xs font-bold text-[#98be65] font-mono">--%</span>
+                <span class="text-xs font-bold text-doom-fg">Daily Left</span>
+                <span id="drawer-daily-text" class="text-xs font-bold text-doom-green font-mono">--%</span>
               </div>
-              <div class="w-full h-2 rounded-full bg-[#1b2229] border border-[#3f444a] overflow-hidden">
-                <div id="drawer-daily-bar" class="h-full rounded-full bg-[#98be65] transition-all duration-300" style="width: 0%;"></div>
+              <div class="w-full h-2 rounded-full bg-doom-bg-dark border border-doom-border overflow-hidden">
+                <div id="drawer-daily-bar" class="h-full rounded-full bg-doom-green transition-all duration-300" style="width: 0%;"></div>
               </div>
             </div>
             <!-- Quota 7d -->
-            <div class="flex flex-col gap-1.5 p-2 rounded-lg bg-[#21242b] border border-[#3f444a]">
+            <div class="flex flex-col gap-1.5 p-2 rounded-lg bg-doom-bg-alt border border-doom-border">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-[#bbc2cf]">Weekly 7d</span>
-                <span id="drawer-7d-text" class="text-xs font-bold text-[#98be65] font-mono">--%</span>
+                <span class="text-xs font-bold text-doom-fg">Weekly 7d</span>
+                <span id="drawer-7d-text" class="text-xs font-bold text-doom-green font-mono">--%</span>
               </div>
-              <div class="w-full h-2 rounded-full bg-[#1b2229] border border-[#3f444a] overflow-hidden">
-                <div id="drawer-7d-bar" class="h-full rounded-full bg-[#98be65] transition-all duration-300" style="width: 0%;"></div>
+              <div class="w-full h-2 rounded-full bg-doom-bg-dark border border-doom-border overflow-hidden">
+                <div id="drawer-7d-bar" class="h-full rounded-full bg-doom-green transition-all duration-300" style="width: 0%;"></div>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Drawer Footer: Connection Info -->
-        <div class="p-3 bg-[#1b2229]/70 border-t border-[#3f444a] flex items-center justify-between">
+        <div class="p-3 bg-doom-bg-dark/70 border-t border-doom-border flex items-center justify-between">
         <div
           title="Connection Status"
           class="connection-status-box flex items-center gap-2 text-xs font-medium cursor-default"
         >
           <span class="dot disconnected status-dot"></span>
-          <span class="status-text text-[#bbc2cf] text-xs truncate max-w-[190px]">Disconnected</span>
+          <span class="status-text text-doom-fg text-xs truncate max-w-[190px]">Disconnected</span>
         </div>
         <div class="flex items-center gap-1.5">
           <button
@@ -134,7 +135,7 @@
             id="btn-drawer-settings"
             title="Settings"
             aria-label="Settings"
-            class="text-[#5B6268] hover:text-[#51afef] active:text-[#46D9FF] hover:scale-110 active:scale-95 transition flex items-center justify-center p-1 cursor-pointer rounded hover:bg-[#21242b]"
+            class="text-doom-fg-dark hover:text-doom-blue active:text-doom-blue-hover hover:scale-110 active:scale-95 transition flex items-center justify-center p-1 cursor-pointer rounded hover:bg-doom-bg-alt"
           >
             <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -145,7 +146,7 @@
             type="button"
             title="Reload Page"
             aria-label="Reload Page"
-            class="btn-status-reload text-[#5B6268] hover:text-[#51afef] active:text-[#46D9FF] hover:scale-110 active:scale-95 transition flex items-center justify-center p-1 cursor-pointer rounded hover:bg-[#21242b]"
+            class="btn-status-reload text-doom-fg-dark hover:text-doom-blue active:text-doom-blue-hover hover:scale-110 active:scale-95 transition flex items-center justify-center p-1 cursor-pointer rounded hover:bg-doom-bg-alt"
           >
             <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -157,11 +158,11 @@
 
     <div id="app-container" class="flex flex-col h-screen h-[100dvh] w-screen p-1.5 sm:p-3 relative">
       <!-- Unified Terminal Window Frame -->
-      <div class="flex-1 min-h-0 flex flex-col bg-[#1b2229] border border-[#3f444a] rounded-xl overflow-hidden shadow-2xl shadow-black/50 relative">
+      <div class="flex-1 min-h-0 flex flex-col bg-doom-bg-dark border border-doom-border rounded-xl overflow-hidden shadow-2xl shadow-black/50 relative">
         <!-- Integrated Window Titlebar / Tab Strip -->
         <header
           id="top-titlebar"
-          class="flex items-stretch justify-between bg-[#21242b] border-b border-[#3f444a] px-2 md:px-0 py-1.5 md:py-0 select-none flex-shrink-0 backdrop-blur-md min-w-0 h-11 sm:h-9"
+          class="flex items-stretch justify-between bg-doom-bg-alt border-b border-doom-border px-2 md:px-0 py-1.5 md:py-0 select-none flex-shrink-0 backdrop-blur-md min-w-0 h-11 sm:h-9"
         >
           <!-- Mobile View: Active Session Tab Capsule (hidden on desktop) -->
           <div id="mobile-session-header" class="hidden md:hidden items-center gap-2 min-w-0 my-auto">
@@ -170,12 +171,12 @@
               id="header-session-badge"
               type="button"
               title="Click to switch sessions"
-              class="hidden group flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#1b2229] hover:bg-[#282c34] active:bg-[#1b2229] border border-[#3f444a] hover:border-[#51afef]/60 text-xs text-[#DFDFDF] transition shadow-xs cursor-pointer max-w-[200px] sm:max-w-[320px] min-w-0"
+              class="hidden group flex items-center gap-2 px-2.5 py-1 rounded-md bg-doom-bg-dark hover:bg-doom-bg active:bg-doom-bg-dark border border-doom-border hover:border-doom-blue/60 text-xs text-doom-fg-light transition shadow-xs cursor-pointer max-w-[200px] sm:max-w-[320px] min-w-0"
             >
               <span id="current-session-label" class="font-bold tracking-tight truncate">session</span>
               <span
                 id="header-bg-notif-badge"
-                class="hidden flex-shrink-0 items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#ECBE7B]/15 text-[#ECBE7B] border border-[#ECBE7B]/40 text-[10px] font-bold animate-pulse hover:bg-[#ECBE7B]/25 transition"
+                class="hidden flex-shrink-0 items-center gap-1 px-1.5 py-0.5 rounded-full bg-doom-yellow/15 text-doom-yellow border border-doom-yellow/40 text-[10px] font-bold animate-pulse hover:bg-doom-yellow/25 transition"
                 title="Background session notification - tap to jump"
               >
                 <svg class="w-2.5 h-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -199,7 +200,7 @@
               type="button"
               title="Create New Session (Ctrl+T / Ctrl+N / Ctrl+Shift+Enter)"
               aria-label="Create New Session"
-              class="flex items-center justify-center w-7 h-7 my-auto ml-1.5 rounded-md hover:bg-[#282c34] text-[#5B6268] hover:text-[#51afef] transition cursor-pointer flex-shrink-0 touch-manipulation"
+              class="flex items-center justify-center w-7 h-7 my-auto ml-1.5 rounded-md hover:bg-doom-bg text-doom-fg-dark hover:text-doom-blue transition cursor-pointer flex-shrink-0 touch-manipulation"
             >
               <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -210,24 +211,24 @@
           <!-- Right: Quota Monitors + Status indicator & Settings / Reload Controls -->
           <div class="flex items-center gap-1.5 sm:gap-2 px-2 md:px-2.5 my-auto flex-shrink-0">
             <!-- Quota Progress Widgets (Desktop & Tablet) -->
-            <div id="quota-widgets-header" class="hidden sm:flex items-center gap-3 pr-2.5 border-r border-[#3f444a]/60 select-none">
+            <div id="quota-widgets-header" class="hidden sm:flex items-center gap-3 pr-2.5 border-r border-doom-border/60 select-none">
               <!-- Daily Left Monitor -->
               <div id="quota-daily-widget" class="flex items-center gap-1.5 text-xs font-mono cursor-default" title="Daily Allowance Left">
-                <span class="text-[#5B6268] font-bold text-xs uppercase tracking-wider max-sm:min-w-10.5">Daily</span>
-                <div class="w-12 h-2 rounded-full bg-[#1b2229] border border-[#3f444a] overflow-hidden flex">
-                  <div id="quota-daily-bar" class="h-full rounded-full transition-all duration-300 bg-[#98be65]" style="width: 0%;"></div>
+                <span class="text-doom-fg-dark font-bold text-xs uppercase tracking-wider max-sm:min-w-10.5">Daily</span>
+                <div class="w-12 h-2 rounded-full bg-doom-bg-dark border border-doom-border overflow-hidden flex">
+                  <div id="quota-daily-bar" class="h-full rounded-full transition-all duration-300 bg-doom-green" style="width: 0%;"></div>
                 </div>
-                <span id="quota-daily-text" class="font-bold text-[#98be65] min-w-[42px] text-right font-mono text-xs">--%</span>
+                <span id="quota-daily-text" class="font-bold text-doom-green min-w-[42px] text-right font-mono text-xs">--%</span>
               </div>
 
               <!-- Quota 7d Monitor -->
               <div id="quota-7d-widget" class="flex items-center gap-1.5 text-xs font-mono cursor-default" title="Weekly Quota Used">
-                <span class="text-[#5B6268] font-bold text-xs uppercase tracking-wider max-sm:min-w-10.5">7d</span>
-                <div class="w-12 h-2 rounded-full bg-[#1b2229] border border-[#3f444a] overflow-hidden flex">
-                  <div id="quota-7d-bar" class="h-full rounded-full transition-all duration-300 bg-[#98be65]" style="width: 0%;"></div>
+                <span class="text-doom-fg-dark font-bold text-xs uppercase tracking-wider max-sm:min-w-10.5">7d</span>
+                <div class="w-12 h-2 rounded-full bg-doom-bg-dark border border-doom-border overflow-hidden flex">
+                  <div id="quota-7d-bar" class="h-full rounded-full transition-all duration-300 bg-doom-green" style="width: 0%;"></div>
                 </div>
-                <span id="quota-7d-text" class="font-bold text-[#98be65] min-w-[42px] text-right font-mono text-xs">--%</span>
-                <span id="quota-7d-reset" class="text-xs text-[#5B6268] font-mono hidden md:inline truncate max-w-[90px]"></span>
+                <span id="quota-7d-text" class="font-bold text-doom-green min-w-[42px] text-right font-mono text-xs">--%</span>
+                <span id="quota-7d-reset" class="text-xs text-doom-fg-dark font-mono hidden md:inline truncate max-w-[90px]"></span>
               </div>
             </div>
 
@@ -243,7 +244,7 @@
               type="button"
               title="Settings (Sound, Cursor, Fonts, Vibration)"
               aria-label="Settings"
-              class="flex items-center justify-center w-7 h-7 rounded-md bg-[#1b2229] hover:bg-[#282c34] active:bg-[#3f444a] border border-[#3f444a] hover:border-[#51afef]/60 text-[#5B6268] hover:text-[#51afef] transition shadow-xs cursor-pointer touch-manipulation"
+              class="flex items-center justify-center w-7 h-7 rounded-md bg-doom-bg-dark hover:bg-doom-bg active:bg-doom-border border border-doom-border hover:border-doom-blue/60 text-doom-fg-dark hover:text-doom-blue transition shadow-xs cursor-pointer touch-manipulation"
             >
               <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -255,7 +256,7 @@
               type="button"
               title="Reload Terminal & Page"
               aria-label="Reload Page"
-              class="btn-status-reload flex items-center justify-center w-7 h-7 rounded-md bg-[#1b2229] hover:bg-[#282c34] active:bg-[#3f444a] border border-[#3f444a] hover:border-[#51afef]/60 text-[#5B6268] hover:text-[#51afef] transition shadow-xs cursor-pointer touch-manipulation"
+              class="btn-status-reload flex items-center justify-center w-7 h-7 rounded-md bg-doom-bg-dark hover:bg-doom-bg active:bg-doom-border border border-doom-border hover:border-doom-blue/60 text-doom-fg-dark hover:text-doom-blue transition shadow-xs cursor-pointer touch-manipulation"
             >
               <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -267,28 +268,28 @@
         <!-- Terminal Container -->
         <main
           id="terminal-container"
-          class="flex-1 min-h-0 bg-[#1b2229] relative overflow-hidden"
+          class="flex-1 min-h-0 bg-doom-bg-dark relative overflow-hidden"
         >
           <div id="terminal" class="w-full h-full"></div>
 
         <!-- Empty Session State Overlay -->
         <div
           id="empty-session-state"
-          class="hidden absolute inset-0 bg-[#1b2229]/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center z-30"
+          class="hidden absolute inset-0 bg-doom-bg-dark/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center z-30"
         >
           <div
-            class="w-14 h-14 rounded-2xl bg-[#21242b] border border-[#3f444a] flex items-center justify-center mb-4 text-[#51afef] shadow-lg shadow-black/40"
+            class="w-14 h-14 rounded-2xl bg-doom-bg-alt border border-doom-border flex items-center justify-center mb-4 text-doom-blue shadow-lg shadow-black/40"
           >
             <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <rect x="2" y="4" width="20" height="16" rx="2" />
               <path d="M6 8l4 4-4 4M12 16h6" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </div>
-          <h3 class="text-base font-bold text-[#DFDFDF] mb-1">No Active Sessions</h3>
-          <p class="text-xs text-[#5B6268] max-w-xs mb-4">Start a new session to begin running agy.</p>
+          <h3 class="text-base font-bold text-doom-fg-light mb-1">No Active Sessions</h3>
+          <p class="text-xs text-doom-fg-dark max-w-xs mb-4">Start a new session to begin running agy.</p>
           <button
             id="btn-empty-new-session"
-            class="px-4 py-2 rounded-lg bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
+            class="px-4 py-2 rounded-lg bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
           >
             + Create Session
           </button>
@@ -297,48 +298,48 @@
         <!-- Server Disconnected / Updating State Overlay -->
         <div
           id="server-disconnected-state"
-          class="hidden absolute inset-0 bg-[#1b2229]/95 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-35 select-none overflow-y-auto"
+          class="hidden absolute inset-0 bg-doom-bg-dark/95 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-35 select-none overflow-y-auto"
         >
           <div
             id="disconnect-icon-box"
-            class="w-14 h-14 rounded-2xl bg-[#21242b] border border-[#3f444a] flex items-center justify-center mb-4 text-[#51afef] shadow-lg shadow-black/40 shrink-0"
+            class="w-14 h-14 rounded-2xl bg-doom-bg-alt border border-doom-border flex items-center justify-center mb-4 text-doom-blue shadow-lg shadow-black/40 shrink-0"
           >
             <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <rect x="2" y="4" width="20" height="16" rx="2" />
               <path d="M6 8l4 4-4 4M12 16h6" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </div>
-          <h3 id="disconnect-title" class="text-base font-bold text-[#DFDFDF] mb-1">Connecting to Server...</h3>
-          <p id="disconnect-subtitle" class="text-xs text-[#5B6268] max-w-xs mb-4">
+          <h3 id="disconnect-title" class="text-base font-bold text-doom-fg-light mb-1">Connecting to Server...</h3>
+          <p id="disconnect-subtitle" class="text-xs text-doom-fg-dark max-w-xs mb-4">
             Reconnecting to agy-babysitter automatically...
           </p>
 
           <!-- Local Network Discovery Section -->
           <div id="local-discovery-container" class="w-full max-w-xs mb-4 space-y-2 text-left">
             <!-- Scanning Progress Box -->
-            <div id="local-scan-status-box" class="hidden p-3 rounded-xl bg-[#21242b] border border-[#3f444a] flex items-center gap-3">
-              <div class="w-4 h-4 rounded-full border-2 border-[#51afef] border-t-transparent animate-spin shrink-0"></div>
+            <div id="local-scan-status-box" class="hidden p-3 rounded-xl bg-doom-bg-alt border border-doom-border flex items-center gap-3">
+              <div class="w-4 h-4 rounded-full border-2 border-doom-blue border-t-transparent animate-spin shrink-0"></div>
               <div class="flex-1 min-w-0">
-                <div class="text-[11px] font-bold text-[#DFDFDF]" id="local-scan-status-title">Scanning local network...</div>
-                <div class="text-[10px] text-[#5B6268] truncate" id="local-scan-status-subtitle">Checking common subnets</div>
+                <div class="text-[11px] font-bold text-doom-fg-light" id="local-scan-status-title">Scanning local network...</div>
+                <div class="text-[10px] text-doom-fg-dark truncate" id="local-scan-status-subtitle">Checking common subnets</div>
               </div>
             </div>
 
             <!-- Discovered Local Server Alert -->
-            <div id="local-server-found-box" class="hidden p-3 rounded-xl bg-[#98be65]/10 border border-[#98be65]/40 flex flex-col gap-2">
-              <div class="flex items-center gap-2 text-[#98be65]">
+            <div id="local-server-found-box" class="hidden p-3 rounded-xl bg-doom-green/10 border border-doom-green/40 flex flex-col gap-2">
+              <div class="flex items-center gap-2 text-doom-green">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
                 <span class="text-xs font-bold" id="local-server-found-title">Local Server Found</span>
               </div>
-              <p class="text-[11px] text-[#DFDFDF]" id="local-server-found-desc">
+              <p class="text-[11px] text-doom-fg-light" id="local-server-found-desc">
                 Found agy-babysitter running on local Wi-Fi.
               </p>
               <button
                 type="button"
                 id="btn-connect-local-server"
-                class="w-full py-2 px-3 rounded-lg bg-[#98be65] hover:bg-[#a6d170] active:bg-[#7ba04f] text-[#1b2229] text-xs font-bold transition shadow-sm cursor-pointer text-center"
+                class="w-full py-2 px-3 rounded-lg bg-doom-green hover:bg-doom-green-hover active:bg-doom-green/80 text-doom-bg-dark text-xs font-bold transition shadow-sm cursor-pointer text-center"
               >
                 Connect to Local Server
               </button>
@@ -349,16 +350,16 @@
             <button
               id="btn-retry-connection"
               type="button"
-              class="px-4 py-2 rounded-lg bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
+              class="px-4 py-2 rounded-lg bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
             >
               Refresh
             </button>
             <button
               id="btn-open-scan-modal"
               type="button"
-              class="px-4 py-2 rounded-lg bg-[#21242b] hover:bg-[#3f444a] text-[#DFDFDF] border border-[#3f444a] text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer flex items-center gap-1.5"
+              class="px-4 py-2 rounded-lg bg-doom-bg-alt hover:bg-doom-border text-doom-fg-light border border-doom-border text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer flex items-center gap-1.5"
             >
-              <svg class="w-3.5 h-3.5 text-[#51afef]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-doom-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <span>Scan Network</span>
@@ -373,45 +374,45 @@
       <!-- Terminal Context Menu (Right Click) -->
       <div
         id="terminal-context-menu"
-        class="hidden fixed z-50 min-w-[170px] bg-[#21242b] border border-[#3f444a] rounded-lg shadow-2xl shadow-black/80 py-1 text-xs select-none backdrop-blur-md"
+        class="hidden fixed z-50 min-w-[170px] bg-doom-bg-alt border border-doom-border rounded-lg shadow-2xl shadow-black/80 py-1 text-xs select-none backdrop-blur-md"
       >
         <button
           type="button"
           id="menu-item-copy"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#DFDFDF] hover:text-[#51afef] hover:bg-[#1b2229] active:bg-[#282c34] transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg-light hover:text-doom-blue hover:bg-doom-bg-dark active:bg-doom-bg transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#51afef]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
             <span>Copy</span>
           </span>
-          <span class="text-[10px] text-[#5B6268] font-mono ml-3">Ctrl+Shift+C</span>
+          <span class="text-[10px] text-doom-fg-dark font-mono ml-3">Ctrl+Shift+C</span>
         </button>
         <button
           type="button"
           id="menu-item-paste"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#DFDFDF] hover:text-[#51afef] hover:bg-[#1b2229] active:bg-[#282c34] transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg-light hover:text-doom-blue hover:bg-doom-bg-dark active:bg-doom-bg transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#98be65]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-green" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
             <span>Paste</span>
           </span>
-          <span class="text-[10px] text-[#5B6268] font-mono ml-3">Ctrl+Shift+V</span>
+          <span class="text-[10px] text-doom-fg-dark font-mono ml-3">Ctrl+Shift+V</span>
         </button>
-        <div class="h-px bg-[#3f444a] my-1"></div>
+        <div class="h-px bg-doom-border my-1"></div>
         <button
           type="button"
           id="menu-item-select-all"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#bbc2cf] hover:text-[#DFDFDF] hover:bg-[#1b2229] active:bg-[#282c34] transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg hover:text-doom-fg-light hover:bg-doom-bg-dark active:bg-doom-bg transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#ECBE7B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-yellow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7" /></svg>
             <span>Select All</span>
           </span>
         </button>
         <button
           type="button"
           id="menu-item-clear"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#bbc2cf] hover:text-[#ff6c6b] hover:bg-[#ff6c6b]/10 active:bg-[#ff6c6b]/20 transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg hover:text-doom-red hover:bg-doom-red/10 active:bg-doom-red/20 transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -423,46 +424,46 @@
       <!-- Tab Context Menu (Right Click on Session Tab) -->
       <div
         id="tab-context-menu"
-        class="hidden fixed z-50 min-w-[170px] bg-[#21242b] border border-[#3f444a] rounded-lg shadow-2xl shadow-black/80 py-1 text-xs select-none backdrop-blur-md"
+        class="hidden fixed z-50 min-w-[170px] bg-doom-bg-alt border border-doom-border rounded-lg shadow-2xl shadow-black/80 py-1 text-xs select-none backdrop-blur-md"
       >
         <button
           type="button"
           id="tab-menu-item-rename"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#DFDFDF] hover:text-[#51afef] hover:bg-[#1b2229] active:bg-[#282c34] transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg-light hover:text-doom-blue hover:bg-doom-bg-dark active:bg-doom-bg transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#51afef]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
             <span>Rename Session</span>
           </span>
         </button>
         <button
           type="button"
           id="tab-menu-item-label"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#DFDFDF] hover:text-[#51afef] hover:bg-[#1b2229] active:bg-[#282c34] transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg-light hover:text-doom-blue hover:bg-doom-bg-dark active:bg-doom-bg transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#51afef]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>
             <span>Label</span>
           </span>
         </button>
-        <div class="h-px bg-[#3f444a] my-1"></div>
+        <div class="h-px bg-doom-border my-1"></div>
         <button
           type="button"
           id="tab-menu-item-close"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#bbc2cf] hover:text-[#ff6c6b] hover:bg-[#ff6c6b]/10 active:bg-[#ff6c6b]/20 transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg hover:text-doom-red hover:bg-doom-red/10 active:bg-doom-red/20 transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#ff6c6b]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-red" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
             <span>Close Tab</span>
           </span>
         </button>
         <button
           type="button"
           id="tab-menu-item-close-others"
-          class="w-full flex items-center justify-between px-3 py-2 text-[#bbc2cf] hover:text-[#ff6c6b] hover:bg-[#ff6c6b]/10 active:bg-[#ff6c6b]/20 transition text-left cursor-pointer"
+          class="w-full flex items-center justify-between px-3 py-2 text-doom-fg hover:text-doom-red hover:bg-doom-red/10 active:bg-doom-red/20 transition text-left cursor-pointer"
         >
           <span class="flex items-center gap-2">
-            <svg class="w-3.5 h-3.5 text-[#ff6c6b]/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            <svg class="w-3.5 h-3.5 text-doom-red/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
             <span>Close Other Tabs</span>
           </span>
         </button>
@@ -475,7 +476,7 @@
           <button
             id="btn-fab-input"
             title="Open Text Input Area (autocorrect friendly)"
-            class="w-11 h-11 rounded-full bg-[#21242b] border border-[#3f444a] hover:border-[#51afef] hover:bg-[#51afef]/20 text-[#51afef] flex items-center justify-center font-bold text-base shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-blue hover:bg-doom-blue/20 text-doom-blue flex items-center justify-center font-bold text-base shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -484,28 +485,28 @@
           <button
             id="btn-fab-esc"
             title="Send Escape (Esc)"
-            class="w-11 h-11 rounded-full bg-[#21242b] border border-[#3f444a] hover:border-[#ff6c6b] hover:bg-[#ff6c6b]/20 text-[#ff6c6b] flex items-center justify-center font-bold text-xs shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-red hover:bg-doom-red/20 text-doom-red flex items-center justify-center font-bold text-xs shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
           >
             ESC
           </button>
           <button
             id="btn-fab-up"
             title="Send Up Arrow (▲)"
-            class="w-11 h-11 rounded-full bg-[#21242b] border border-[#3f444a] hover:border-[#51afef] hover:bg-[#282c34] text-[#DFDFDF] hover:text-[#51afef] flex items-center justify-center font-bold text-sm shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-blue hover:bg-doom-bg text-doom-fg-light hover:text-doom-blue flex items-center justify-center font-bold text-sm shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
           >
             ▲
           </button>
           <button
             id="btn-fab-down"
             title="Send Down Arrow (▼)"
-            class="w-11 h-11 rounded-full bg-[#21242b] border border-[#3f444a] hover:border-[#51afef] hover:bg-[#282c34] text-[#DFDFDF] hover:text-[#51afef] flex items-center justify-center font-bold text-sm shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-blue hover:bg-doom-bg text-doom-fg-light hover:text-doom-blue flex items-center justify-center font-bold text-sm shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
           >
             ▼
           </button>
           <button
             id="btn-fab-enter"
             title="Send Enter (↵)"
-            class="w-11 h-11 rounded-full bg-[#21242b] border border-[#3f444a] hover:border-[#51afef] hover:bg-[#51afef] text-[#51afef] hover:text-[#1b2229] flex items-center justify-center font-bold text-base shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-blue hover:bg-doom-blue text-doom-blue hover:text-doom-bg-dark flex items-center justify-center font-bold text-base shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
           >
             ↵
           </button>
@@ -516,7 +517,7 @@
           id="btn-fab"
           disabled
           title="Toggle navigation keyboard controls (Esc, Up, Down, Enter, Text Input)"
-          class="w-12 h-12 rounded-full bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] flex items-center justify-center shadow-xl shadow-black/60 border border-[#51afef]/60 transition duration-200 active:scale-95 cursor-pointer opacity-40 cursor-not-allowed pointer-events-none"
+          class="w-12 h-12 rounded-full bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark flex items-center justify-center shadow-xl shadow-black/60 border border-doom-blue/60 transition duration-200 active:scale-95 cursor-pointer opacity-40 cursor-not-allowed pointer-events-none"
           aria-label="Toggle keyboard menu"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -536,27 +537,27 @@
         class="input-popup-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
       >
         <div
-          class="input-popup bg-[#21242b] border border-[#3f444a] rounded-xl p-4 sm:p-5 w-full max-w-xl md:max-w-2xl max-h-full shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+          class="input-popup bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl md:max-w-2xl max-h-full shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
         >
           <!-- Header -->
-          <div class="flex items-center justify-between pb-2 border-b border-[#3f444a]">
+          <div class="flex items-center justify-between pb-2 border-b border-doom-border">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#51afef] shadow-sm shadow-[#51afef]"></span>
-              <h3 class="font-bold text-[#DFDFDF] text-sm md:text-base">Terminal Input</h3>
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-blue shadow-sm shadow-doom-blue"></span>
+              <h3 class="font-bold text-doom-fg-light text-sm md:text-base">Terminal Input</h3>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 id="btn-input-clear-text"
                 title="Clear text"
-                class="text-[#5B6268] hover:text-[#ff6c6b] px-2 py-1 rounded hover:bg-[#282c34] text-xs transition cursor-pointer"
+                class="text-doom-fg-dark hover:text-doom-red px-2 py-1 rounded hover:bg-doom-bg text-xs transition cursor-pointer"
               >
                 Clear
               </button>
               <button
                 type="button"
                 id="btn-close-input-popup"
-                class="text-[#5B6268] hover:text-[#DFDFDF] text-xl leading-none px-2 py-0.5 rounded hover:bg-[#282c34] transition cursor-pointer ml-1"
+                class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer ml-1"
                 aria-label="Close input popup"
               >
                 &times;
@@ -570,7 +571,7 @@
               id="terminal-input-textarea"
               rows="3"
               placeholder="Type terminal input, prompt, or command..."
-              class="w-full bg-[#1b2229] border border-[#3f444a] focus:border-[#51afef] focus:ring-1 focus:ring-[#51afef] text-[#DFDFDF] rounded-lg p-3 text-sm outline-none transition font-mono resize-none leading-relaxed"
+              class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded-lg p-3 text-sm outline-none transition font-mono resize-none leading-relaxed"
               autocorrect="on"
               autocapitalize="sentences"
               spellcheck="true"
@@ -580,18 +581,18 @@
           </div>
 
           <!-- Actions & Send Options -->
-          <div class="flex items-center justify-end pt-2 border-t border-[#3f444a] gap-2">
+          <div class="flex items-center justify-end pt-2 border-t border-doom-border gap-2">
             <button
               type="button"
               id="btn-cancel-input-popup"
-              class="px-3 py-1.5 rounded-md bg-[#282c34] hover:bg-[#1b2229] text-[#bbc2cf] text-xs md:text-sm font-medium border border-[#3f444a] transition cursor-pointer"
+              class="px-3 py-1.5 rounded-md bg-doom-bg hover:bg-doom-bg-dark text-doom-fg text-xs md:text-sm font-medium border border-doom-border transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               id="btn-send-input-popup"
-              class="px-4 py-1.5 rounded-md bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs md:text-sm font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer flex items-center gap-1.5"
+              class="px-4 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs md:text-sm font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer flex items-center gap-1.5"
             >
               <span>Send</span>
               <span class="text-xs">↵</span>
@@ -606,17 +607,17 @@
         class="modal-overlay hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       >
         <div
-          class="modal bg-[#21242b] border border-[#3f444a] rounded-xl p-5 w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl shadow-black/60"
+          class="modal bg-doom-bg-alt border border-doom-border rounded-xl p-5 w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl shadow-black/60"
         >
           <!-- Modal Header -->
-          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-[#3f444a]">
+          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-doom-border">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#51afef] shadow-sm shadow-[#51afef]"></span>
-              <h3 class="font-bold text-[#DFDFDF] text-base md:text-lg">Create New Session</h3>
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-blue shadow-sm shadow-doom-blue"></span>
+              <h3 class="font-bold text-doom-fg-light text-base md:text-lg">Create New Session</h3>
             </div>
             <button
               id="btn-close-modal"
-              class="text-[#5B6268] hover:text-[#DFDFDF] text-xl leading-none px-1.5 py-0.5 rounded hover:bg-[#282c34] transition cursor-pointer"
+              class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-1.5 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
               aria-label="Close modal"
             >
               &times;
@@ -625,10 +626,10 @@
 
           <form id="create-session-form" class="flex-1 overflow-y-auto pr-1 space-y-3.5">
             <!-- Recent Folders Quick Pick -->
-            <div id="recent-sessions-container" class="hidden flex flex-col gap-1.5 pb-2.5 border-b border-[#3f444a]">
+            <div id="recent-sessions-container" class="hidden flex flex-col gap-1.5 pb-2.5 border-b border-doom-border">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-semibold text-[#bbc2cf] uppercase tracking-wider">Recent Folders</label>
-                <span class="text-[11px] text-[#5B6268]">Click to select folder</span>
+                <label class="text-xs font-semibold text-doom-fg uppercase tracking-wider">Recent Folders</label>
+                <span class="text-[11px] text-doom-fg-dark">Click to select folder</span>
               </div>
               <div id="recent-sessions-list" class="flex flex-wrap gap-2 pt-0.5"></div>
             </div>
@@ -636,48 +637,48 @@
             <!-- Session Name (commented out: auto-generated from directory name) -->
             <!--
             <div class="form-group flex flex-col gap-1.5">
-              <label for="new-session-name" class="text-xs font-semibold text-[#bbc2cf] uppercase tracking-wider">Session Name</label>
+              <label for="new-session-name" class="text-xs font-semibold text-doom-fg uppercase tracking-wider">Session Name</label>
               <input
                 type="text"
                 id="new-session-name"
                 placeholder="e.g. agy-work"
                 required
                 pattern="[a-zA-Z0-9_\-\.]+"
-                class="w-full bg-[#1b2229] border border-[#3f444a] focus:border-[#51afef] focus:ring-1 focus:ring-[#51afef] text-[#DFDFDF] rounded-md px-3 py-2 text-sm outline-none transition"
+                class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded-md px-3 py-2 text-sm outline-none transition"
               />
-              <small class="text-[11px] text-[#5B6268]">Alphanumeric, underscores, hyphens only</small>
+              <small class="text-[11px] text-doom-fg-dark">Alphanumeric, underscores, hyphens only</small>
             </div>
             -->
 
             <!-- Starting Directory / Folder Picker -->
             <div class="form-group flex flex-col gap-1.5">
               <div class="form-label-row flex items-center justify-between gap-2">
-                <label for="new-session-cwd" class="text-xs font-semibold text-[#bbc2cf] uppercase tracking-wider"
+                <label for="new-session-cwd" class="text-xs font-semibold text-doom-fg uppercase tracking-wider"
                   >Starting Directory</label
                 >
                 <span
                   id="selected-cwd-display"
-                  class="cwd-badge text-xs text-[#51afef] bg-[#1b2229] border border-[#51afef]/40 px-2 py-0.5 rounded max-w-[240px] truncate font-mono"
+                  class="cwd-badge text-xs text-doom-blue bg-doom-bg-dark border border-doom-blue/40 px-2 py-0.5 rounded max-w-[240px] truncate font-mono"
                 ></span>
               </div>
 
               <input type="hidden" id="new-session-cwd" />
 
               <!-- Folder picker component with root tabs & 1-level folders -->
-              <div class="folder-picker-box bg-[#1b2229] border border-[#3f444a] rounded-md flex flex-col overflow-hidden">
-                <div id="picker-root-tabs" class="picker-root-tabs flex bg-[#21242b] border-b border-[#3f444a] overflow-x-auto"></div>
+              <div class="folder-picker-box bg-doom-bg-dark border border-doom-border rounded-md flex flex-col overflow-hidden">
+                <div id="picker-root-tabs" class="picker-root-tabs flex bg-doom-bg-alt border-b border-doom-border overflow-x-auto"></div>
 
-                <div class="picker-search-row p-2 border-b border-[#3f444a] bg-[#21242b]">
+                <div class="picker-search-row p-2 border-b border-doom-border bg-doom-bg-alt">
                   <input
                     type="text"
                     id="picker-search-input"
                     placeholder="Search projects..."
-                    class="w-full bg-[#1b2229] border border-[#3f444a] focus:border-[#51afef] focus:ring-1 focus:ring-[#51afef] text-[#DFDFDF] rounded px-2.5 py-1.5 text-xs outline-none transition"
+                    class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded px-2.5 py-1.5 text-xs outline-none transition"
                   />
                 </div>
 
                 <div id="picker-folder-list" class="picker-folder-list max-h-60 overflow-y-auto flex flex-col">
-                  <div class="picker-loading text-xs text-[#5B6268] p-3 text-center">Loading allowed directories...</div>
+                  <div class="picker-loading text-xs text-doom-fg-dark p-3 text-center">Loading allowed directories...</div>
                 </div>
               </div>
             </div>
@@ -685,30 +686,30 @@
             <!-- Initial Command (commented out: agy is always used) -->
             <!--
             <div class="form-group flex flex-col gap-1.5">
-              <label for="new-session-command" class="text-xs font-semibold text-[#bbc2cf] uppercase tracking-wider">Initial Command</label>
+              <label for="new-session-command" class="text-xs font-semibold text-doom-fg uppercase tracking-wider">Initial Command</label>
               <input
                 type="text"
                 id="new-session-command"
                 placeholder="agy"
                 value="agy"
-                class="w-full bg-[#1b2229] border border-[#3f444a] focus:border-[#51afef] focus:ring-1 focus:ring-[#51afef] text-[#DFDFDF] rounded-md px-3 py-2 text-sm outline-none transition font-mono"
+                class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded-md px-3 py-2 text-sm outline-none transition font-mono"
               />
-              <small class="text-[11px] text-[#5B6268]">Command to execute in the new session (default: agy)</small>
+              <small class="text-[11px] text-doom-fg-dark">Command to execute in the new session (default: agy)</small>
             </div>
             -->
 
             <!-- Modal Actions -->
-            <div class="modal-actions flex items-center justify-end gap-2.5 pt-3 border-t border-[#3f444a]">
+            <div class="modal-actions flex items-center justify-end gap-2.5 pt-3 border-t border-doom-border">
               <button
                 type="button"
                 id="btn-cancel-modal"
-                class="px-3.5 py-1.5 rounded-md bg-[#282c34] hover:bg-[#21242b] text-[#bbc2cf] text-xs md:text-sm font-medium border border-[#3f444a] transition cursor-pointer"
+                class="px-3.5 py-1.5 rounded-md bg-doom-bg hover:bg-doom-bg-alt text-doom-fg text-xs md:text-sm font-medium border border-doom-border transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                class="px-4 py-1.5 rounded-md bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs md:text-sm font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
+                class="px-4 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs md:text-sm font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
               >
                 Create & Attach
               </button>
@@ -723,18 +724,18 @@
         class="modal-overlay hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       >
         <div
-          class="modal bg-[#21242b] border border-[#3f444a] rounded-xl p-5 w-full max-w-sm flex flex-col shadow-2xl shadow-black/60"
+          class="modal bg-doom-bg-alt border border-doom-border rounded-xl p-5 w-full max-w-sm flex flex-col shadow-2xl shadow-black/60"
         >
-          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-[#3f444a]">
+          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-doom-border">
             <div>
-              <h2 id="label-modal-title" class="text-sm font-bold text-[#DFDFDF]">Set Session Label</h2>
-              <p id="label-modal-subtitle" class="text-xs text-[#5B6268]">Add a custom label for this session</p>
+              <h2 id="label-modal-title" class="text-sm font-bold text-doom-fg-light">Set Session Label</h2>
+              <p id="label-modal-subtitle" class="text-xs text-doom-fg-dark">Add a custom label for this session</p>
             </div>
             <button
               type="button"
               id="btn-close-label-modal"
               aria-label="Close modal"
-              class="text-[#5B6268] hover:text-[#DFDFDF] hover:bg-[#3f444a]/40 p-1.5 rounded-lg transition cursor-pointer"
+              class="text-doom-fg-dark hover:text-doom-fg-light hover:bg-doom-border/40 p-1.5 rounded-lg transition cursor-pointer"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -743,22 +744,22 @@
           </div>
           <form id="form-session-label" class="flex flex-col gap-3">
             <div>
-              <label for="input-session-label" class="block text-xs font-medium text-[#bbc2cf] mb-1">
-                Label <span class="text-[#5B6268] font-normal">(leave blank to remove)</span>
+              <label for="input-session-label" class="block text-xs font-medium text-doom-fg mb-1">
+                Label <span class="text-doom-fg-dark font-normal">(leave blank to remove)</span>
               </label>
               <input
                 type="text"
                 id="input-session-label"
                 maxlength="30"
                 placeholder="e.g. backend, logs, testing"
-                class="w-full bg-[#1b2229] border border-[#3f444a] rounded-lg px-3 py-2 text-xs text-[#DFDFDF] placeholder-[#5B6268] focus:outline-none focus:border-[#51afef] transition font-mono"
+                class="w-full bg-doom-bg-dark border border-doom-border rounded-lg px-3 py-2 text-xs text-doom-fg-light placeholder-doom-fg-dark focus:outline-none focus:border-doom-blue transition font-mono"
               />
             </div>
             <div class="modal-actions flex items-center justify-between pt-2">
               <button
                 type="button"
                 id="btn-clear-label-modal"
-                class="hidden px-2.5 py-1.5 rounded-lg border border-[#ff6c6b]/30 text-[#ff6c6b] hover:bg-[#ff6c6b]/10 text-xs transition cursor-pointer"
+                class="hidden px-2.5 py-1.5 rounded-lg border border-doom-red/30 text-doom-red hover:bg-doom-red/10 text-xs transition cursor-pointer"
               >
                 Clear Label
               </button>
@@ -766,14 +767,14 @@
                 <button
                   type="button"
                   id="btn-cancel-label-modal"
-                  class="px-3 py-1.5 rounded-lg border border-[#3f444a] text-[#bbc2cf] hover:text-[#DFDFDF] hover:bg-[#282c34] text-xs transition cursor-pointer"
+                  class="px-3 py-1.5 rounded-lg border border-doom-border text-doom-fg hover:text-doom-fg-light hover:bg-doom-bg text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   id="btn-save-label-modal"
-                  class="px-3.5 py-1.5 rounded-lg bg-[#51afef] hover:bg-[#51afef]/90 text-white font-semibold text-xs transition cursor-pointer shadow-sm shadow-[#51afef]/20"
+                  class="px-3.5 py-1.5 rounded-lg bg-doom-blue hover:bg-doom-blue/90 text-white font-semibold text-xs transition cursor-pointer shadow-sm shadow-doom-blue/20"
                 >
                   Save
                 </button>
@@ -789,18 +790,18 @@
         class="modal-overlay hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       >
         <div
-          class="modal bg-[#21242b] border border-[#3f444a] rounded-xl p-5 w-full max-w-sm flex flex-col shadow-2xl shadow-black/60"
+          class="modal bg-doom-bg-alt border border-doom-border rounded-xl p-5 w-full max-w-sm flex flex-col shadow-2xl shadow-black/60"
         >
-          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-[#3f444a]">
+          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-doom-border">
             <div>
-              <h2 id="rename-modal-title" class="text-sm font-bold text-[#DFDFDF]">Rename Session</h2>
-              <p id="rename-modal-subtitle" class="text-xs text-[#5B6268]">Change the name of this tmux session</p>
+              <h2 id="rename-modal-title" class="text-sm font-bold text-doom-fg-light">Rename Session</h2>
+              <p id="rename-modal-subtitle" class="text-xs text-doom-fg-dark">Change the name of this tmux session</p>
             </div>
             <button
               type="button"
               id="btn-close-rename-modal"
               aria-label="Close modal"
-              class="text-[#5B6268] hover:text-[#DFDFDF] hover:bg-[#3f444a]/40 p-1.5 rounded-lg transition cursor-pointer"
+              class="text-doom-fg-dark hover:text-doom-fg-light hover:bg-doom-border/40 p-1.5 rounded-lg transition cursor-pointer"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -809,7 +810,7 @@
           </div>
           <form id="form-rename-session" class="flex flex-col gap-3">
             <div>
-              <label for="input-rename-session" class="block text-xs font-medium text-[#bbc2cf] mb-1">
+              <label for="input-rename-session" class="block text-xs font-medium text-doom-fg mb-1">
                 Session Name
               </label>
               <input
@@ -818,22 +819,22 @@
                 maxlength="50"
                 required
                 placeholder="e.g. backend-api"
-                class="w-full bg-[#1b2229] border border-[#3f444a] rounded-lg px-3 py-2 text-xs text-[#DFDFDF] placeholder-[#5B6268] focus:outline-none focus:border-[#51afef] transition font-mono"
+                class="w-full bg-doom-bg-dark border border-doom-border rounded-lg px-3 py-2 text-xs text-doom-fg-light placeholder-doom-fg-dark focus:outline-none focus:border-doom-blue transition font-mono"
               />
-              <p id="rename-modal-error" class="text-[11px] text-[#ff6c6b] mt-1.5 hidden"></p>
+              <p id="rename-modal-error" class="text-[11px] text-doom-red mt-1.5 hidden"></p>
             </div>
             <div class="modal-actions flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 id="btn-cancel-rename-modal"
-                class="px-3 py-1.5 rounded-lg border border-[#3f444a] text-[#bbc2cf] hover:text-[#DFDFDF] hover:bg-[#282c34] text-xs transition cursor-pointer"
+                class="px-3 py-1.5 rounded-lg border border-doom-border text-doom-fg hover:text-doom-fg-light hover:bg-doom-bg text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-submit-rename-modal"
-                class="px-3.5 py-1.5 rounded-lg bg-[#51afef] hover:bg-[#51afef]/90 text-white font-semibold text-xs transition cursor-pointer shadow-sm shadow-[#51afef]/20"
+                class="px-3.5 py-1.5 rounded-lg bg-doom-blue hover:bg-doom-blue/90 text-white font-semibold text-xs transition cursor-pointer shadow-sm shadow-doom-blue/20"
               >
                 Rename
               </button>
@@ -848,17 +849,17 @@
         class="modal-overlay hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       >
         <div
-          class="modal bg-[#21242b] border border-[#3f444a] rounded-xl p-5 w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl shadow-black/60"
+          class="modal bg-doom-bg-alt border border-doom-border rounded-xl p-5 w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl shadow-black/60"
         >
           <!-- Modal Header -->
-          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-[#3f444a]">
+          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-doom-border">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#51afef] shadow-sm shadow-[#51afef]"></span>
-              <h3 class="font-bold text-[#DFDFDF] text-base md:text-lg">Settings</h3>
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-blue shadow-sm shadow-doom-blue"></span>
+              <h3 class="font-bold text-doom-fg-light text-base md:text-lg">Settings</h3>
             </div>
             <button
               id="btn-close-settings-modal"
-              class="text-[#5B6268] hover:text-[#DFDFDF] text-xl leading-none px-1.5 py-0.5 rounded hover:bg-[#282c34] transition cursor-pointer"
+              class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-1.5 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
               aria-label="Close settings modal"
             >
               &times;
@@ -869,94 +870,94 @@
           <div class="flex-1 overflow-y-auto space-y-4 pr-1">
             <!-- Section: Notifications & Feedback -->
             <div class="space-y-2.5">
-              <h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B6268]">Alerts & Feedback</h4>
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Alerts & Feedback</h4>
 
               <!-- Sound Notification Toggle -->
-              <label class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
+              <label class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border cursor-pointer hover:border-doom-blue/40 transition select-none">
                 <div class="flex items-center gap-2.5">
                   <span class="text-base">🔔</span>
                   <div class="flex flex-col">
-                    <span class="text-xs font-bold text-[#DFDFDF]">Notification Chime</span>
-                    <span class="text-[11px] text-[#5B6268]">Play audio chime on input & completion</span>
+                    <span class="text-xs font-bold text-doom-fg-light">Notification Chime</span>
+                    <span class="text-[11px] text-doom-fg-dark">Play audio chime on input & completion</span>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   id="setting-sound-enabled"
-                  class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                  class="w-4 h-4 rounded bg-doom-bg-alt border-doom-border text-doom-blue focus:ring-doom-blue focus:ring-offset-0 cursor-pointer"
                 />
               </label>
 
               <!-- Vibration Toggle -->
-              <label id="setting-row-vibration" class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
+              <label id="setting-row-vibration" class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border cursor-pointer hover:border-doom-blue/40 transition select-none">
                 <div class="flex items-center gap-2.5">
                   <span class="text-base">📳</span>
                   <div class="flex flex-col">
-                    <span class="text-xs font-bold text-[#DFDFDF]">Haptic Vibration</span>
-                    <span class="text-[11px] text-[#5B6268]">Vibrate mobile device on alert</span>
+                    <span class="text-xs font-bold text-doom-fg-light">Haptic Vibration</span>
+                    <span class="text-[11px] text-doom-fg-dark">Vibrate mobile device on alert</span>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   id="setting-vibration-enabled"
-                  class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                  class="w-4 h-4 rounded bg-doom-bg-alt border-doom-border text-doom-blue focus:ring-doom-blue focus:ring-offset-0 cursor-pointer"
                 />
               </label>
 
               <!-- Browser Notifications Toggle -->
-              <label id="setting-row-browser-notifications" class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
+              <label id="setting-row-browser-notifications" class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border cursor-pointer hover:border-doom-blue/40 transition select-none">
                 <div class="flex items-center gap-2.5">
                   <span class="text-base">🖥️</span>
                   <div class="flex flex-col">
-                    <span class="text-xs font-bold text-[#DFDFDF]">Browser Notifications</span>
-                    <span class="text-[11px] text-[#5B6268]">Show desktop alerts when tab is not visible</span>
+                    <span class="text-xs font-bold text-doom-fg-light">Browser Notifications</span>
+                    <span class="text-[11px] text-doom-fg-dark">Show desktop alerts when tab is not visible</span>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   id="setting-browser-notifications-enabled"
-                  class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                  class="w-4 h-4 rounded bg-doom-bg-alt border-doom-border text-doom-blue focus:ring-doom-blue focus:ring-offset-0 cursor-pointer"
                 />
               </label>
 
               <!-- Push Notifications Toggle -->
-              <div id="setting-row-push-notifications" class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] hover:border-[#51afef]/40 transition select-none">
+              <div id="setting-row-push-notifications" class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border hover:border-doom-blue/40 transition select-none">
                 <label for="setting-push-notifications-enabled" class="flex items-center gap-2.5 flex-1 cursor-pointer">
                   <span class="text-base">📲</span>
                   <div class="flex flex-col">
-                    <span class="text-xs font-bold text-[#DFDFDF]">Push Notifications</span>
-                    <span class="text-[11px] text-[#5B6268]">Mobile & background alerts via Web Push</span>
+                    <span class="text-xs font-bold text-doom-fg-light">Push Notifications</span>
+                    <span class="text-[11px] text-doom-fg-dark">Mobile & background alerts via Web Push</span>
                   </div>
                 </label>
                 <div class="flex items-center gap-2">
                   <button
                     type="button"
                     id="btn-test-push-notification"
-                    class="hidden px-2 py-0.5 rounded bg-[#282c34] border border-[#3f444a] text-[10px] font-semibold text-[#bbc2cf] hover:text-[#DFDFDF] hover:border-[#51afef] transition cursor-pointer"
+                    class="hidden px-2 py-0.5 rounded bg-doom-bg border border-doom-border text-[10px] font-semibold text-doom-fg hover:text-doom-fg-light hover:border-doom-blue transition cursor-pointer"
                   >
                     Test
                   </button>
                   <input
                     type="checkbox"
                     id="setting-push-notifications-enabled"
-                    class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                    class="w-4 h-4 rounded bg-doom-bg-alt border-doom-border text-doom-blue focus:ring-doom-blue focus:ring-offset-0 cursor-pointer"
                   />
                 </div>
               </div>
             </div>
 
             <!-- Section: Terminal Appearance -->
-            <div class="space-y-3 pt-3 border-t border-[#3f444a]">
-              <h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B6268]">Terminal Appearance</h4>
+            <div class="space-y-3 pt-3 border-t border-doom-border">
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Terminal Appearance</h4>
 
               <!-- Cursor Shape -->
               <div class="flex flex-col gap-1.5">
-                <label class="text-xs font-semibold text-[#bbc2cf]">Cursor Style</label>
+                <label class="text-xs font-semibold text-doom-fg">Cursor Style</label>
                 <div class="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     data-cursor-style="bar"
-                    class="btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#1b2229] border border-[#3f444a] text-xs text-[#DFDFDF] hover:border-[#51afef] transition cursor-pointer"
+                    class="btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg-light hover:border-doom-blue transition cursor-pointer"
                   >
                     <span>|</span>
                     <span>I-Beam</span>
@@ -964,7 +965,7 @@
                   <button
                     type="button"
                     data-cursor-style="block"
-                    class="btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#1b2229] border border-[#3f444a] text-xs text-[#DFDFDF] hover:border-[#51afef] transition cursor-pointer"
+                    class="btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg-light hover:border-doom-blue transition cursor-pointer"
                   >
                     <span>█</span>
                     <span>Block</span>
@@ -972,7 +973,7 @@
                   <button
                     type="button"
                     data-cursor-style="underline"
-                    class="btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#1b2229] border border-[#3f444a] text-xs text-[#DFDFDF] hover:border-[#51afef] transition cursor-pointer"
+                    class="btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg-light hover:border-doom-blue transition cursor-pointer"
                   >
                     <span>_</span>
                     <span>Underline</span>
@@ -981,29 +982,29 @@
               </div>
 
               <!-- Cursor Blink -->
-              <label class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a] cursor-pointer hover:border-[#51afef]/40 transition select-none">
+              <label class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border cursor-pointer hover:border-doom-blue/40 transition select-none">
                 <div class="flex flex-col">
-                  <span class="text-xs font-bold text-[#DFDFDF]">Cursor Blink</span>
-                  <span class="text-[11px] text-[#5B6268]">Animate cursor blinking in active terminal</span>
+                  <span class="text-xs font-bold text-doom-fg-light">Cursor Blink</span>
+                  <span class="text-[11px] text-doom-fg-dark">Animate cursor blinking in active terminal</span>
                 </div>
                 <input
                   type="checkbox"
                   id="setting-cursor-blink"
-                  class="w-4 h-4 rounded bg-[#21242b] border-[#3f444a] text-[#51afef] focus:ring-[#51afef] focus:ring-offset-0 cursor-pointer"
+                  class="w-4 h-4 rounded bg-doom-bg-alt border-doom-border text-doom-blue focus:ring-doom-blue focus:ring-offset-0 cursor-pointer"
                 />
               </label>
 
               <!-- Font Size -->
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-center justify-between">
-                  <label for="setting-font-size" class="text-xs font-semibold text-[#bbc2cf]">Font Size</label>
-                  <span id="setting-font-size-val" class="text-xs font-mono font-bold text-[#51afef]">14px</span>
+                  <label for="setting-font-size" class="text-xs font-semibold text-doom-fg">Font Size</label>
+                  <span id="setting-font-size-val" class="text-xs font-mono font-bold text-doom-blue">14px</span>
                 </div>
                 <div class="flex items-center gap-2">
                   <button
                     type="button"
                     id="btn-font-dec"
-                    class="w-8 h-8 rounded-lg bg-[#1b2229] hover:bg-[#282c34] active:bg-[#3f444a] border border-[#3f444a] text-[#DFDFDF] text-sm font-bold flex items-center justify-center transition cursor-pointer"
+                    class="w-8 h-8 rounded-lg bg-doom-bg-dark hover:bg-doom-bg active:bg-doom-border border border-doom-border text-doom-fg-light text-sm font-bold flex items-center justify-center transition cursor-pointer"
                   >
                     -
                   </button>
@@ -1013,12 +1014,12 @@
                     min="9"
                     max="28"
                     step="1"
-                    class="flex-1 accent-[#51afef] bg-[#1b2229] h-2 rounded-lg cursor-pointer"
+                    class="flex-1 accent-doom-blue bg-doom-bg-dark h-2 rounded-lg cursor-pointer"
                   />
                   <button
                     type="button"
                     id="btn-font-inc"
-                    class="w-8 h-8 rounded-lg bg-[#1b2229] hover:bg-[#282c34] active:bg-[#3f444a] border border-[#3f444a] text-[#DFDFDF] text-sm font-bold flex items-center justify-center transition cursor-pointer"
+                    class="w-8 h-8 rounded-lg bg-doom-bg-dark hover:bg-doom-bg active:bg-doom-border border border-doom-border text-doom-fg-light text-sm font-bold flex items-center justify-center transition cursor-pointer"
                   >
                     +
                   </button>
@@ -1027,10 +1028,10 @@
 
               <!-- Font Family -->
               <div class="flex flex-col gap-1.5">
-                <label for="setting-font-family" class="text-xs font-semibold text-[#bbc2cf]">Font Family</label>
+                <label for="setting-font-family" class="text-xs font-semibold text-doom-fg">Font Family</label>
                 <select
                   id="setting-font-family"
-                  class="w-full bg-[#1b2229] border border-[#3f444a] focus:border-[#51afef] focus:ring-1 focus:ring-[#51afef] text-[#DFDFDF] rounded-lg px-3 py-2 text-xs outline-none transition font-mono cursor-pointer"
+                  class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded-lg px-3 py-2 text-xs outline-none transition font-mono cursor-pointer"
                 >
                   <option value="SauceCodePro Nerd Font Mono">SauceCodePro Nerd Font (Default)</option>
                   <option value="JetBrains Mono, monospace">JetBrains Mono</option>
@@ -1043,17 +1044,17 @@
             </div>
 
             <!-- Section: Maintenance & Storage -->
-            <div class="space-y-3 pt-3 border-t border-[#3f444a]">
-              <h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B6268]">Maintenance & Cache</h4>
-              <div class="flex items-center justify-between p-2.5 rounded-lg bg-[#1b2229] border border-[#3f444a]">
+            <div class="space-y-3 pt-3 border-t border-doom-border">
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Maintenance & Cache</h4>
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border">
                 <div class="flex flex-col pr-2">
-                  <span class="text-xs font-bold text-[#DFDFDF]">Clear App Cache & Reload</span>
-                  <span class="text-[11px] text-[#5B6268]">Unregisters Service Worker, wipes Cache Storage, and hard reloads</span>
+                  <span class="text-xs font-bold text-doom-fg-light">Clear App Cache & Reload</span>
+                  <span class="text-[11px] text-doom-fg-dark">Unregisters Service Worker, wipes Cache Storage, and hard reloads</span>
                 </div>
                 <button
                   type="button"
                   id="btn-clear-sw-cache"
-                  class="shrink-0 px-2.5 py-1.5 rounded-md bg-[#21242b] hover:bg-[#ff6c6b]/20 active:bg-[#ff6c6b]/30 border border-[#3f444a] hover:border-[#ff6c6b] text-[#ff6c6b] text-xs font-bold transition duration-150 cursor-pointer"
+                  class="shrink-0 px-2.5 py-1.5 rounded-md bg-doom-bg-alt hover:bg-doom-red/20 active:bg-doom-red/30 border border-doom-border hover:border-doom-red text-doom-red text-xs font-bold transition duration-150 cursor-pointer"
                 >
                   Clear & Reload
                 </button>
@@ -1062,11 +1063,11 @@
           </div>
 
           <!-- Modal Footer -->
-          <div class="modal-actions flex items-center justify-end gap-2.5 pt-3 mt-3 border-t border-[#3f444a]">
+          <div class="modal-actions flex items-center justify-end gap-2.5 pt-3 mt-3 border-t border-doom-border">
             <button
               type="button"
               id="btn-done-settings-modal"
-              class="px-4 py-1.5 rounded-md bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs md:text-sm font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
+              class="px-4 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs md:text-sm font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
             >
               Done
             </button>
@@ -1080,20 +1081,20 @@
         class="modal-overlay hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       >
         <div
-          class="modal bg-[#21242b] border border-[#3f444a] rounded-xl p-5 w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl shadow-black/60"
+          class="modal bg-doom-bg-alt border border-doom-border rounded-xl p-5 w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl shadow-black/60"
         >
           <!-- Modal Header -->
-          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-[#3f444a]">
+          <div class="modal-header flex items-center justify-between pb-3 mb-3 border-b border-doom-border">
             <div class="flex items-center gap-2">
-              <svg class="w-5 h-5 text-[#51afef]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg class="w-5 h-5 text-doom-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <h3 class="text-sm md:text-base font-bold text-[#DFDFDF]">Scan Local Network</h3>
+              <h3 class="text-sm md:text-base font-bold text-doom-fg-light">Scan Local Network</h3>
             </div>
             <button
               type="button"
               id="btn-close-scan-modal"
-              class="text-[#5B6268] hover:text-[#DFDFDF] transition p-1 cursor-pointer"
+              class="text-doom-fg-dark hover:text-doom-fg-light transition p-1 cursor-pointer"
               aria-label="Close scan modal"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1104,27 +1105,27 @@
 
           <!-- Modal Body -->
           <div class="modal-body overflow-y-auto space-y-4 py-1 flex-1 text-xs">
-            <p class="text-[#bbc2cf]">
+            <p class="text-doom-fg">
               Scan your local Wi-Fi network (Airbnb, friend's house, or coffee shop) to find your agy-babysitter server.
-              <span class="block mt-1 text-[11px] text-[#5B6268]">
+              <span class="block mt-1 text-[11px] text-doom-fg-dark">
                 Note: Browsers block scanning local HTTP subnets from HTTPS pages. If connected via a remote tunnel, use Direct IP Connect below to switch to your local server.
               </span>
             </p>
 
             <!-- Direct Connect Input -->
-            <div class="space-y-1.5 p-3 rounded-lg bg-[#1b2229] border border-[#3f444a]">
-              <label for="input-direct-ip" class="block font-bold text-[#DFDFDF]">Direct IP / Hostname Connect</label>
+            <div class="space-y-1.5 p-3 rounded-lg bg-doom-bg-dark border border-doom-border">
+              <label for="input-direct-ip" class="block font-bold text-doom-fg-light">Direct IP / Hostname Connect</label>
               <div class="flex gap-2">
                 <input
                   type="text"
                   id="input-direct-ip"
                   placeholder="e.g. localhost:8080 or 192.168.1.50"
-                  class="flex-1 bg-[#21242b] border border-[#3f444a] focus:border-[#51afef] rounded-md px-3 py-1.5 text-xs text-[#DFDFDF] outline-none font-mono"
+                  class="flex-1 bg-doom-bg-alt border border-doom-border focus:border-doom-blue rounded-md px-3 py-1.5 text-xs text-doom-fg-light outline-none font-mono"
                 />
                 <button
                   type="button"
                   id="btn-direct-connect"
-                  class="px-3 py-1.5 rounded-md bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] font-bold transition cursor-pointer"
+                  class="px-3 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark font-bold transition cursor-pointer"
                 >
                   Connect
                 </button>
@@ -1132,20 +1133,20 @@
             </div>
 
             <!-- Custom Subnet Input -->
-            <div class="space-y-1.5 p-3 rounded-lg bg-[#1b2229] border border-[#3f444a]">
-              <label for="input-custom-subnet" class="block font-bold text-[#DFDFDF]">Custom Subnet Range</label>
+            <div class="space-y-1.5 p-3 rounded-lg bg-doom-bg-dark border border-doom-border">
+              <label for="input-custom-subnet" class="block font-bold text-doom-fg-light">Custom Subnet Range</label>
               <div class="flex gap-2 items-center">
                 <input
                   type="text"
                   id="input-custom-subnet"
                   placeholder="e.g. 192.168.50"
-                  class="flex-1 bg-[#21242b] border border-[#3f444a] focus:border-[#51afef] rounded-md px-3 py-1.5 text-xs text-[#DFDFDF] outline-none font-mono"
+                  class="flex-1 bg-doom-bg-alt border border-doom-border focus:border-doom-blue rounded-md px-3 py-1.5 text-xs text-doom-fg-light outline-none font-mono"
                 />
-                <span class="text-[#5B6268] font-mono">.*</span>
+                <span class="text-doom-fg-dark font-mono">.*</span>
                 <button
                   type="button"
                   id="btn-start-manual-scan"
-                  class="px-3 py-1.5 rounded-md bg-[#21242b] hover:bg-[#3f444a] border border-[#3f444a] text-[#DFDFDF] font-bold transition cursor-pointer"
+                  class="px-3 py-1.5 rounded-md bg-doom-bg-alt hover:bg-doom-border border border-doom-border text-doom-fg-light font-bold transition cursor-pointer"
                 >
                   Scan Range
                 </button>
@@ -1155,8 +1156,8 @@
             <!-- Known / Saved Servers List -->
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[#5B6268]">Known Local Servers</span>
-                <button type="button" id="btn-clear-known-servers" class="text-[10px] text-[#5B6268] hover:text-[#ff6c6b] transition cursor-pointer">Clear History</button>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Known Local Servers</span>
+                <button type="button" id="btn-clear-known-servers" class="text-[10px] text-doom-fg-dark hover:text-doom-red transition cursor-pointer">Clear History</button>
               </div>
               <div id="known-servers-list" class="space-y-1.5 max-h-36 overflow-y-auto">
                 <!-- Dynamically populated -->
@@ -1164,15 +1165,15 @@
             </div>
 
             <!-- Active Scan Status Banner inside Modal -->
-            <div id="modal-scan-status-box" class="hidden p-3 rounded-lg bg-[#1b2229] border border-[#51afef]/40 flex items-center justify-between">
+            <div id="modal-scan-status-box" class="hidden p-3 rounded-lg bg-doom-bg-dark border border-doom-blue/40 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
-                <div class="w-3.5 h-3.5 rounded-full border-2 border-[#51afef] border-t-transparent animate-spin shrink-0"></div>
-                <span class="text-xs text-[#DFDFDF]" id="modal-scan-status-text">Scanning subnet...</span>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-doom-blue border-t-transparent animate-spin shrink-0"></div>
+                <span class="text-xs text-doom-fg-light" id="modal-scan-status-text">Scanning subnet...</span>
               </div>
               <button
                 type="button"
                 id="btn-cancel-scan"
-                class="text-xs text-[#ff6c6b] hover:underline cursor-pointer font-bold"
+                class="text-xs text-doom-red hover:underline cursor-pointer font-bold"
               >
                 Cancel
               </button>
@@ -1180,18 +1181,18 @@
           </div>
 
           <!-- Modal Footer -->
-          <div class="modal-actions flex items-center justify-between pt-3 mt-3 border-t border-[#3f444a]">
+          <div class="modal-actions flex items-center justify-between pt-3 mt-3 border-t border-doom-border">
             <button
               type="button"
               id="btn-scan-all-common"
-              class="px-3 py-1.5 rounded-md bg-[#21242b] hover:bg-[#3f444a] border border-[#3f444a] text-[#DFDFDF] text-xs font-bold transition cursor-pointer"
+              class="px-3 py-1.5 rounded-md bg-doom-bg-alt hover:bg-doom-border border border-doom-border text-doom-fg-light text-xs font-bold transition cursor-pointer"
             >
               Scan Common Subnets
             </button>
             <button
               type="button"
               id="btn-done-scan-modal"
-              class="px-4 py-1.5 rounded-md bg-[#51afef] hover:bg-[#46D9FF] active:bg-[#2257a0] text-[#1b2229] text-xs font-bold transition cursor-pointer"
+              class="px-4 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs font-bold transition cursor-pointer"
             >
               Close
             </button>
