@@ -1,3 +1,5 @@
+import { apiUrl } from './serverTarget.js';
+
 let currentQuota = null;
 
 // Desktop top-bar elements
@@ -152,7 +154,7 @@ function tickQuotaTimes() {
 
 export async function initQuota() {
   try {
-    const res = await fetch('/api/quota', { credentials: 'include' });
+    const res = await fetch(apiUrl('/api/quota'), { credentials: 'include' });
     if (res.ok) {
       const data = await res.json();
       if (data.quota) {

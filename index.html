@@ -346,7 +346,7 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-center gap-2.5">
+          <div class="flex flex-wrap items-center justify-center gap-2.5 max-w-xs">
             <button
               id="btn-retry-connection"
               type="button"
@@ -364,6 +364,25 @@
               </svg>
               <span>Scan Network</span>
             </button>
+            <button
+              id="btn-clear-cache-reauth"
+              type="button"
+              class="hidden px-4 py-2 rounded-lg bg-doom-bg-alt hover:bg-doom-yellow/20 text-doom-yellow border border-doom-yellow/40 text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
+            >
+              Clear Cache & Re-auth
+            </button>
+            <button
+              id="btn-reset-origin-server"
+              type="button"
+              class="hidden px-4 py-2 rounded-lg bg-doom-bg-alt hover:bg-doom-border text-doom-fg-light border border-doom-border text-xs font-bold transition duration-150 shadow-md shadow-black/40 cursor-pointer"
+            >
+              Reset to Default Origin
+            </button>
+          </div>
+          <div class="mt-3 flex items-center justify-center gap-3 text-[11px] text-doom-fg-dark">
+            <a href="/fallback.html" class="hover:text-doom-blue underline underline-offset-2 transition">Open Backup Client</a>
+            <span>•</span>
+            <a href="/fallback.html" download="agy-fallback.html" class="hover:text-doom-blue underline underline-offset-2 transition">Download Fallback HTML</a>
           </div>
         </div>
       </main>
@@ -1046,6 +1065,27 @@
             <!-- Section: Maintenance & Storage -->
             <div class="space-y-3 pt-3 border-t border-doom-border">
               <h4 class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Maintenance & Cache</h4>
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border">
+                <div class="flex flex-col pr-2">
+                  <span class="text-xs font-bold text-doom-fg-light">Offline Fallback Client</span>
+                  <span class="text-[11px] text-doom-fg-dark">Save a standalone HTML client to scan & connect directly on the go without Cloudflare</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href="/fallback.html"
+                    class="px-2.5 py-1.5 rounded-md bg-doom-bg-alt hover:bg-doom-border border border-doom-border text-doom-fg-light text-xs font-bold transition duration-150"
+                  >
+                    Open
+                  </a>
+                  <a
+                    href="/fallback.html"
+                    download="agy-fallback.html"
+                    class="px-2.5 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover text-doom-bg-dark text-xs font-bold transition duration-150"
+                  >
+                    Download
+                  </a>
+                </div>
+              </div>
               <div class="flex items-center justify-between p-2.5 rounded-lg bg-doom-bg-dark border border-doom-border">
                 <div class="flex flex-col pr-2">
                   <span class="text-xs font-bold text-doom-fg-light">Clear App Cache & Reload</span>

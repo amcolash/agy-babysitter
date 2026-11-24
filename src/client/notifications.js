@@ -1,5 +1,6 @@
 import { getCurrentSession, sendClearNotification, getClientId, setCachedPushEndpoint } from './socket.js';
 import { getSetting } from './settings.js';
+import { apiUrl } from './serverTarget.js';
 
 let audioCtx = null;
 let audioUnlocked = false;
@@ -344,7 +345,7 @@ export async function subscribeToPushNotifications() {
   }
 
   const registration = await navigator.serviceWorker.ready;
-  const res = await fetch('/api/push/vapid-public-key');
+  const res = await fetch(apiUrl('/api/push/vapid-public-key'));
   if (!res.ok) throw new Error('Failed to fetch VAPID public key.');
   const { publicKey } = await res.json();
 
@@ -356,7 +357,7 @@ export async function subscribeToPushNotifications() {
     });
   }
 
-  const subRes = await fetch('/api/push/subscribe', {
+  const subRes = await fetch(apiUrl('/api/push/subscribe'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ subscription })
@@ -374,7 +375,7 @@ export async function unsubscribeFromPushNotifications() {
     const endpoint = subscription.endpoint;
     await subscription.unsubscribe();
     setCachedPushEndpoint(null);
-    await fetch('/api/push/unsubscribe', {
+    await fetch(apiUrl('/api/push/unsubscribe'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint })
@@ -388,7 +389,7 @@ export async function sendTestPushNotification() {
   }
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription();
-  const res = await fetch('/api/push/test', {
+  const res = await fetch(apiUrl('/api/push/test'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ endpoint: subscription?.endpoint || null })

@@ -9,6 +9,7 @@ import {
   cancelScan
 } from './discovery.js';
 import { showToast } from './toast.js';
+import { setActiveServerUrl } from './serverTarget.js';
 
 // Elements on the Disconnected Overlay
 const localScanStatusBox = document.getElementById('local-scan-status-box');
@@ -93,7 +94,7 @@ function renderKnownServers() {
       btn.disabled = true;
       const res = await probeServer(target, 2000);
       if (res) {
-        connectToLocalTarget(res.hostPort);
+        connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch });
       } else {
         btn.textContent = 'Failed';
         showToast(`Could not reach ${target}`, 'error');
@@ -107,17 +108,37 @@ function renderKnownServers() {
 }
 
 /**
- * Navigate to the local server target.
- * Preserves query params and hash so session state is maintained.
- * @param {string} hostPort e.g. "localhost:8080" or "192.168.1.150:8080"
+ * Connect to the local/custom server target.
+ * Uses in-place client-first connection when CORS/mixed-content allows it,
+ * or falls back to top-level HTTP navigation if blocked by HTTPS mixed-content.
+ * @param {string} hostPortOrUrl e.g. "localhost:8080" or "http://192.168.1.150:8080"
+ * @param {{ viaFetch?: boolean }} [options]
  */
-export function connectToLocalTarget(hostPort) {
-  if (!hostPort) return;
+export function connectToLocalTarget(hostPortOrUrl, options = {}) {
+  if (!hostPortOrUrl) return;
+  const hasScheme = /^https?:\/\//i.test(hostPortOrUrl);
+  const hostPort = hostPortOrUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const baseUrl = hasScheme ? hostPortOrUrl.replace(/\/+$/, '') : `http://${hostPort}`;
   saveDiscoveredServer(hostPort);
+
+  const isHttpsPage = window.location.protocol === 'https:';
+  const isLocalhost = hostPort === 'localhost' || hostPort.startsWith('localhost:') || hostPort.startsWith('127.');
+  const isHttpsTarget = baseUrl.startsWith('https://');
+  const canConnectInPlace = options.viaFetch || !isHttpsPage || isLocalhost || isHttpsTarget;
+
+  if (canConnectInPlace) {
+    setActiveServerUrl(baseUrl);
+    showToast(`Connecting PWA client to ${hostPort}...`, 'info');
+    setTimeout(() => {
+      window.location.reload();
+    }, 250);
+    return;
+  }
+
   const search = window.location.search || '';
   const hash = window.location.hash || '';
-  const targetUrl = `http://${hostPort}/${search}${hash}`;
-  showToast(`Connecting to ${hostPort}...`, 'info');
+  const targetUrl = `${baseUrl}/${search}${hash}`;
+  showToast(`Opening ${hostPort}...`, 'info');
   setTimeout(() => {
     window.location.href = targetUrl;
   }, 300);
@@ -129,7 +150,7 @@ export function connectToLocalTarget(hostPort) {
  * For mDNS, subnets, or other LAN targets, prompts the user to confirm.
  */
 function handleServerFound(server) {
-  currentFoundTarget = server.hostPort;
+  currentFoundTarget = server;
   if (localScanStatusBox) localScanStatusBox.classList.add('hidden');
   if (modalScanStatusBox) modalScanStatusBox.classList.add('hidden');
 
@@ -139,7 +160,7 @@ function handleServerFound(server) {
   if (isLocalhost) {
     showToast(`Found server on localhost, reconnecting automatically...`, 'success');
     renderKnownServers();
-    connectToLocalTarget(server.hostPort);
+    connectToLocalTarget(server.baseUrl || server.hostPort, { viaFetch: server.viaFetch });
     return;
   }
 
@@ -348,7 +369,11 @@ export function initDiscoveryUI() {
   if (btnConnectLocalServer) {
     btnConnectLocalServer.addEventListener('click', () => {
       if (currentFoundTarget) {
-        connectToLocalTarget(currentFoundTarget);
+        const target = typeof currentFoundTarget === 'string'
+          ? currentFoundTarget
+          : (currentFoundTarget.baseUrl || currentFoundTarget.hostPort);
+        const viaFetch = typeof currentFoundTarget === 'object' ? Boolean(currentFoundTarget.viaFetch) : false;
+        connectToLocalTarget(target, { viaFetch });
       }
     });
   }
@@ -366,14 +391,14 @@ export function initDiscoveryUI() {
       btnDirectConnect.textContent = 'Connect';
       btnDirectConnect.disabled = false;
       if (res) {
-        connectToLocalTarget(res.hostPort);
+        connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch });
       } else {
         // If on HTTPS, the browser strictly blocks mixed-content probing to http:// LAN IPs.
         // Direct top-level navigation to http:// is permitted, so navigate directly.
         if (window.location.protocol === 'https:' && (val.includes('.') || val.includes('localhost'))) {
-          const target = val.includes(':') ? val : `${val}:${SCAN_PORT}`;
-          showToast(`Direct probe blocked by browser HTTPS. Navigating to http://${target}...`, 'info');
-          connectToLocalTarget(target);
+          const target = val.includes(':') || /^https?:\/\//i.test(val) ? val : `${val}:${SCAN_PORT}`;
+          showToast(`Direct probe blocked by browser HTTPS. Opening ${target}...`, 'info');
+          connectToLocalTarget(target, { viaFetch: false });
           return;
         }
         showToast(`Could not reach agy-babysitter at ${val}`, 'error');

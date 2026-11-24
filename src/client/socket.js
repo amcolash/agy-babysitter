@@ -6,12 +6,15 @@ import { setFabDisabled } from './actions.js';
 import { setInputModalEnabled } from './inputModal.js';
 import { clearAppCacheAndReload } from './settings.js';
 import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState, checkAndAutoConnectLocalhost } from './discoveryUI.js';
+import { apiUrl, wsUrl as buildWsUrl, isUsingCustomServer, setActiveServerUrl } from './serverTarget.js';
 
 // Full-screen Disconnected / Updating State Overlay
 const disconnectedOverlay = document.getElementById('server-disconnected-state');
 const disconnectTitle = document.getElementById('disconnect-title');
 const disconnectSubtitle = document.getElementById('disconnect-subtitle');
 const btnRetryConnection = document.getElementById('btn-retry-connection');
+const btnClearCacheReauth = document.getElementById('btn-clear-cache-reauth');
+const btnResetOriginServer = document.getElementById('btn-reset-origin-server');
 
 let ws = null;
 let currentSession = null;
@@ -41,11 +44,11 @@ function stopHeartbeat() {
   }
 }
 
-// Attach click listeners to all reload buttons (Shift+Click or disconnected triggers SW & cache wipe)
+// Attach click listeners to all reload buttons (Shift+Click triggers SW & cache wipe)
 document.querySelectorAll('.btn-status-reload, #btn-status-reload').forEach((btn) => {
   btn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (e.shiftKey || !isSocketConnected()) {
+    if (e.shiftKey) {
       await clearAppCacheAndReload();
     } else {
       window.location.reload();
@@ -54,11 +57,24 @@ document.querySelectorAll('.btn-status-reload, #btn-status-reload').forEach((btn
 });
 
 if (btnRetryConnection) {
-  btnRetryConnection.addEventListener('click', async (e) => {
+  btnRetryConnection.addEventListener('click', (e) => {
     e.preventDefault();
-    // When manually clicking Refresh from the Disconnected overlay, always clear SW and cache
-    // so mobile users aren't trapped by cached PWA shells when re-authenticating with Cloudflare
+    window.location.reload();
+  });
+}
+
+if (btnClearCacheReauth) {
+  btnClearCacheReauth.addEventListener('click', async (e) => {
+    e.preventDefault();
     await clearAppCacheAndReload();
+  });
+}
+
+if (btnResetOriginServer) {
+  btnResetOriginServer.addEventListener('click', (e) => {
+    e.preventDefault();
+    setActiveServerUrl('');
+    window.location.reload();
   });
 }
 
@@ -73,11 +89,18 @@ export function isServerUpdatingState() {
   return isServerUpdating;
 }
 
-export function showDisconnectedOverlay(title, subtitle) {
+export function showDisconnectedOverlay(title, subtitle, options = {}) {
   if (!disconnectedOverlay) return;
 
   if (disconnectTitle && title) disconnectTitle.textContent = title;
   if (disconnectSubtitle && subtitle) disconnectSubtitle.textContent = subtitle;
+
+  if (btnClearCacheReauth) {
+    btnClearCacheReauth.classList.toggle('hidden', !options.showAuthAction);
+  }
+  if (btnResetOriginServer) {
+    btnResetOriginServer.classList.toggle('hidden', !isUsingCustomServer());
+  }
 
   disconnectedOverlay.classList.remove('hidden');
   updateStatus('disconnected', title || 'Connecting to Server...');
@@ -213,7 +236,7 @@ async function checkAuthOrServerStatus() {
   if (isProbingAuth) return;
   isProbingAuth = true;
   try {
-    const res = await fetch('/api/sessions', { cache: 'no-store', credentials: 'include' });
+    const res = await fetch(apiUrl('/api/sessions'), { cache: 'no-store', credentials: 'include' });
     const contentType = res.headers.get('content-type') || '';
     if (res.redirected && (
       res.url.includes('cloudflareaccess.com') ||
@@ -222,18 +245,30 @@ async function checkAuthOrServerStatus() {
       res.url.includes('auth') ||
       res.url.includes('sso')
     )) {
-      console.log('[Auth] Detected auth redirect during reconnection, navigating to login...', res.url);
-      window.location.href = res.url;
+      console.log('[Auth] Detected auth redirect during reconnection, showing auth/local options...');
+      showDisconnectedOverlay(
+        'Authentication Required',
+        'Remote tunnel session expired. Click "Clear Cache & Re-auth" when online, or scan for a local server.',
+        { showAuthAction: true }
+      );
       return;
     }
     if (res.status === 401 || res.status === 403) {
-      console.warn(`[Auth] HTTP ${res.status} received during reconnection. Clearing cache and redirecting to login...`);
-      await clearAppCacheAndReload();
+      console.warn(`[Auth] HTTP ${res.status} received during reconnection. Preserving PWA cache.`);
+      showDisconnectedOverlay(
+        'Authentication Required',
+        'Remote tunnel returned unauthorized. Click "Clear Cache & Re-auth" when online, or scan for a local server.',
+        { showAuthAction: !isUsingCustomServer() }
+      );
       return;
     }
     if (contentType.includes('text/html')) {
-      console.warn('[Auth] Received HTML from API during reconnection, likely Cloudflare auth challenge. Clearing cache and redirecting...');
-      await clearAppCacheAndReload();
+      console.warn('[Auth] Received HTML from API during reconnection (tunnel down or auth challenge). Preserving PWA cache.');
+      showDisconnectedOverlay(
+        isUsingCustomServer() ? 'Server Returned HTML' : 'Tunnel / Auth Unavailable',
+        'The server returned an HTML page instead of API data. Scan for a local server or re-auth.',
+        { showAuthAction: !isUsingCustomServer() }
+      );
       return;
     }
   } catch (err) {
@@ -244,7 +279,7 @@ async function checkAuthOrServerStatus() {
 }
 
 export function startPollingServerOnline() {
-  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
+  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && !isUsingCustomServer()) {
     checkAndAutoConnectLocalhost();
   }
   if (isPollingForOnline) return;
@@ -252,12 +287,12 @@ export function startPollingServerOnline() {
   let delay = 1000;
 
   const checkOnline = async () => {
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
+    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && !isUsingCustomServer()) {
       checkAndAutoConnectLocalhost();
     }
     try {
-      const res = await fetch('/api/sessions', { cache: 'no-store', credentials: 'include' });
-      // If redirected to an auth login page (e.g. Cloudflare Access), navigate to login
+      const res = await fetch(apiUrl('/api/sessions'), { cache: 'no-store', credentials: 'include' });
+      // If redirected to an auth login page (e.g. Cloudflare Access), show auth option without wiping cache
       if (res.redirected && (
         res.url.includes('cloudflareaccess.com') ||
         res.url.includes('/cdn-cgi/access/') ||
@@ -265,18 +300,30 @@ export function startPollingServerOnline() {
         res.url.includes('auth') ||
         res.url.includes('sso')
       )) {
-        window.location.href = res.url;
+        showDisconnectedOverlay(
+          'Authentication Required',
+          'Remote tunnel session expired. Click "Clear Cache & Re-auth" when online, or scan for a local server.',
+          { showAuthAction: true }
+        );
         return;
       }
       if (res.status === 401 || res.status === 403) {
-        console.warn(`[Recovery] Auth required (${res.status}), clearing cache and redirecting to login...`);
-        await clearAppCacheAndReload();
+        console.warn(`[Recovery] Auth required (${res.status}), preserving PWA cache.`);
+        showDisconnectedOverlay(
+          'Authentication Required',
+          'Remote tunnel returned unauthorized. Click "Clear Cache & Re-auth" when online, or scan for a local server.',
+          { showAuthAction: !isUsingCustomServer() }
+        );
         return;
       }
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('text/html')) {
-        console.warn('[Recovery] Received HTML from API, likely auth challenge. Clearing cache and redirecting...');
-        await clearAppCacheAndReload();
+        console.warn('[Recovery] Received HTML from API (tunnel down or auth challenge), preserving PWA cache.');
+        showDisconnectedOverlay(
+          isUsingCustomServer() ? 'Server Returned HTML' : 'Tunnel / Auth Unavailable',
+          'The server returned an HTML page instead of API data. Scan for a local server or re-auth.',
+          { showAuthAction: !isUsingCustomServer() }
+        );
         return;
       }
       if (res.ok && contentType.includes('application/json')) {
@@ -389,11 +436,10 @@ export function connectTerminal(sessionName) {
     } catch (e) {}
   }
 
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const query = sessionName ? `?session=${encodeURIComponent(sessionName)}&cols=${cols}&rows=${rows}` : '';
-  const wsUrl = `${protocol}//${location.host}/ws${query}`;
+  const targetWsUrl = buildWsUrl(`/ws${query}`);
 
-  const socket = new WebSocket(wsUrl);
+  const socket = new WebSocket(targetWsUrl);
   ws = socket;
 
   socket.onopen = () => {

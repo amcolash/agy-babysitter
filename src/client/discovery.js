@@ -88,13 +88,16 @@ export function saveCustomSubnet(subnet) {
  * @returns {Promise<{ hostPort: string, hostname?: string, app?: string } | null>}
  */
 export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
-  const normalized = hostPort.includes(':') ? hostPort : `${hostPort}:${SCAN_PORT}`;
+  const hasScheme = /^https?:\/\//i.test(hostPort);
+  const cleanHost = hostPort.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const normalized = cleanHost.includes(':') || hasScheme ? cleanHost : `${cleanHost}:${SCAN_PORT}`;
+  const baseUrl = hasScheme ? hostPort.replace(/\/+$/, '') : `http://${normalized}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   // Method 1: Try fetch JSON with CORS / Private Network Access headers
   try {
-    const res = await fetch(`http://${normalized}/api/discovery`, {
+    const res = await fetch(`${baseUrl}/api/discovery`, {
       method: 'GET',
       mode: 'cors',
       cache: 'no-store',
@@ -105,7 +108,7 @@ export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
       const data = await res.json().catch(() => null);
       if (data && data.app === 'agy-babysitter') {
         saveDiscoveredServer(normalized);
-        return { hostPort: normalized, hostname: data.hostname, app: data.app };
+        return { hostPort: normalized, baseUrl, hostname: data.hostname, app: data.app, viaFetch: true };
       }
     }
   } catch (e) {
@@ -128,7 +131,7 @@ export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
         resolved = true;
         clearTimeout(imgTimer);
         saveDiscoveredServer(normalized);
-        resolve({ hostPort: normalized, hostname: null, app: 'agy-babysitter' });
+        resolve({ hostPort: normalized, baseUrl, hostname: null, app: 'agy-babysitter', viaFetch: false });
       }
     };
     img.onerror = () => {
@@ -138,7 +141,7 @@ export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
         resolve(null);
       }
     };
-    img.src = `http://${normalized}/api/discovery.png?_t=${Date.now()}`;
+    img.src = `${baseUrl}/api/discovery.png?_t=${Date.now()}`;
   });
 }
 

@@ -12,6 +12,7 @@ import {
 import { showToast } from "./toast.js";
 import { openModal } from "./modal.js";
 import { safeFetchJson } from "./api.js";
+import { apiUrl } from "./serverTarget.js";
 import {
   getSessionNotification,
   clearSessionNotification,
@@ -105,14 +106,14 @@ export async function setSessionLabel(sessionName, label) {
   // Persist to server via REST API
   try {
     if (trimmed) {
-      await fetch(`/api/sessions/${encodeURIComponent(sessionName)}/label`, {
+      await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}/label`), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label: trimmed }),
         credentials: "include",
       });
     } else {
-      await fetch(`/api/sessions/${encodeURIComponent(sessionName)}/label`, {
+      await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}/label`), {
         method: "DELETE",
         credentials: "include",
       });
@@ -331,7 +332,7 @@ export async function closeOtherSessions(keepSessionName) {
     let failed = 0;
     for (const session of others) {
       try {
-        const res = await fetch(`/api/sessions/${encodeURIComponent(session.name)}`, {
+        const res = await fetch(apiUrl(`/api/sessions/${encodeURIComponent(session.name)}`), {
           method: "DELETE",
           credentials: "include",
         });
@@ -616,7 +617,7 @@ export async function terminateSession(sessionName) {
   if (!confirmed) return false;
 
   try {
-    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionName)}`, {
+    const res = await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}`), {
       method: "DELETE",
       credentials: "include",
     });

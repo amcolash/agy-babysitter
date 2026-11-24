@@ -1,5 +1,5 @@
 import { showDisconnectedOverlay, isServerUpdatingState, startPollingServerOnline, updateStatus } from './socket.js';
-import { clearAppCacheAndReload } from './settings.js';
+import { apiUrl, isUsingCustomServer } from './serverTarget.js';
 
 /**
  * Robust JSON fetch wrapper that gracefully handles network errors, offline states,
@@ -9,14 +9,15 @@ import { clearAppCacheAndReload } from './settings.js';
  * @returns {Promise<any>}
  */
 export async function safeFetchJson(url, options = {}) {
+  const targetUrl = apiUrl(url);
   try {
     const fetchOptions = {
       credentials: 'include',
       ...options,
     };
-    const res = await fetch(url, fetchOptions);
+    const res = await fetch(targetUrl, fetchOptions);
 
-    // If redirected to an auth login page (e.g. Cloudflare Access, SSO, or proxy login), navigate immediately
+    // If redirected to an auth login page (e.g. Cloudflare Access, SSO, or proxy login)
     if (res.redirected && (
       res.url.includes('cloudflareaccess.com') ||
       res.url.includes('/cdn-cgi/access/') ||
@@ -24,29 +25,46 @@ export async function safeFetchJson(url, options = {}) {
       res.url.includes('auth') ||
       res.url.includes('sso')
     )) {
-      window.location.href = res.url;
-      return {};
+      showDisconnectedOverlay(
+        'Authentication Required',
+        'Your remote tunnel session expired. Re-authenticate below, or scan for a local server.',
+        { showAuthAction: true }
+      );
+      throw new Error('Auth redirect detected');
     }
 
     // Handle 401 Unauthorized or 403 Forbidden from auth proxies (e.g. expired Cloudflare Access cookie)
     if (res.status === 401 || res.status === 403) {
-      console.warn(`[Auth] Received HTTP ${res.status} on ${url}, session expired. Clearing cache and re-authenticating...`);
-      await clearAppCacheAndReload();
-      return {};
+      console.warn(`[Auth] Received HTTP ${res.status} on ${targetUrl}, showing auth/fallback options without wiping PWA cache.`);
+      showDisconnectedOverlay(
+        'Authentication Required',
+        'Remote tunnel returned unauthorized. Click "Clear Cache & Re-auth" when online, or connect to a local server.',
+        { showAuthAction: true }
+      );
+      throw new Error(`Unauthorized (${res.status})`);
     }
 
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       if (res.url && (res.url.includes('cloudflareaccess.com') || res.url.includes('/cdn-cgi/access/'))) {
-        window.location.href = res.url;
-        return {};
+        showDisconnectedOverlay(
+          'Authentication Required',
+          'Cloudflare Access login required. Click "Clear Cache & Re-auth" when online, or connect to a local server.',
+          { showAuthAction: true }
+        );
+        throw new Error('Cloudflare Access challenge');
       }
 
-      // If an API endpoint returns HTML, it is almost certainly a Cloudflare challenge or auth login page
+      // If an API endpoint returns HTML, it is almost certainly a Cloudflare challenge/error page or auth login page
       if (contentType.includes('text/html')) {
-        console.warn(`[Auth] API endpoint ${url} returned HTML, likely an auth challenge. Clearing cache and redirecting...`);
-        await clearAppCacheAndReload();
-        return {};
+        console.warn(`[Auth] API endpoint ${targetUrl} returned HTML (tunnel down or auth challenge). Preserving PWA cache.`);
+        showDisconnectedOverlay(
+          isUsingCustomServer() ? 'Server Returned HTML' : 'Tunnel / Auth Unavailable',
+          'The server returned an HTML page instead of API data (tunnel may be down or auth expired). Scan for a local server or re-auth.',
+          { showAuthAction: !isUsingCustomServer() }
+        );
+        startPollingServerOnline();
+        throw new Error(`Server returned HTML instead of JSON (${res.status})`);
       }
 
       if (isServerUpdatingState()) {
@@ -71,7 +89,7 @@ export async function safeFetchJson(url, options = {}) {
     } else {
       if (isServerUpdatingState()) {
         showDisconnectedOverlay('Server Updating...', 'The server is applying updates and restarting. Reconnecting automatically...');
-      } else {
+      } else if (!document.getElementById('server-disconnected-state') || document.getElementById('server-disconnected-state').classList.contains('hidden')) {
         showDisconnectedOverlay('Connecting to Server...', 'Looks like you are disconnected from the server. Attempting to reconnect...');
       }
       startPollingServerOnline();
