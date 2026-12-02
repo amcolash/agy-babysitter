@@ -9,7 +9,7 @@ import { initActions } from './actions.js';
 import { initNotifications } from './notifications.js';
 import { initSettings } from './settings.js';
 import { initQuota } from './quota.js';
-import { initDiscoveryUI, scheduleAutoScan } from './discoveryUI.js';
+import { initDiscoveryUI } from './discoveryUI.js';
 
 import { registerSW } from 'virtual:pwa-register';
 
@@ -37,7 +37,6 @@ if (import.meta.env.PROD) {
     await initQuota();
     await loadSessions();
   } catch (err) {
-    // If initial boot fails (e.g. app opened offline without tunnel), trigger local network scan immediately!
-    scheduleAutoScan(true);
+    // safeFetchJson already handles showing the disconnected overlay and polling the tunnel
   }
 })();

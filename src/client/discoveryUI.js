@@ -9,7 +9,8 @@ import {
   cancelScan
 } from './discovery.js';
 import { showToast } from './toast.js';
-import { setActiveServerUrl } from './serverTarget.js';
+import { setActiveServerUrl, isUsingCustomServer } from './serverTarget.js';
+import { isMobileDevice } from './terminal.js';
 
 // Elements on the Disconnected Overlay
 const localScanStatusBox = document.getElementById('local-scan-status-box');
@@ -124,10 +125,10 @@ export function connectToLocalTarget(hostPortOrUrl, options = {}) {
   const isHttpsPage = window.location.protocol === 'https:';
   const isLocalhost = hostPort === 'localhost' || hostPort.startsWith('localhost:') || hostPort.startsWith('127.');
   const isHttpsTarget = baseUrl.startsWith('https://');
-  const canConnectInPlace = options.viaFetch || !isHttpsPage || isLocalhost || isHttpsTarget;
+  const canConnectInPlace = !isHttpsPage || isLocalhost || isHttpsTarget;
 
   if (canConnectInPlace) {
-    setActiveServerUrl(baseUrl);
+    setActiveServerUrl(baseUrl, { sessionOnly: Boolean(options.sessionOnly) });
     showToast(`Connecting PWA client to ${hostPort}...`, 'info');
     setTimeout(() => {
       window.location.reload();
@@ -160,7 +161,10 @@ function handleServerFound(server) {
   if (isLocalhost) {
     showToast(`Found server on localhost, reconnecting automatically...`, 'success');
     renderKnownServers();
-    connectToLocalTarget(server.baseUrl || server.hostPort, { viaFetch: server.viaFetch });
+    connectToLocalTarget(server.baseUrl || server.hostPort, {
+      viaFetch: server.viaFetch,
+      sessionOnly: Boolean(server.sessionOnly)
+    });
     return;
   }
 
@@ -272,12 +276,14 @@ function probeLocalhostWebSocket(timeoutMs = 800) {
 }
 
 /**
- * Checks localhost immediately and auto-reconnects if available.
- * Called immediately whenever a connection drops or "Connecting to Server..." appears.
+ * Checks localhost as a fallback on desktop and auto-reconnects if available.
+ * Only called after the active tunnel/origin has failed.
  */
 export async function checkAndAutoConnectLocalhost() {
   if (typeof window === 'undefined') return false;
   if (window.location.hostname === 'localhost') return false;
+  if (isUsingCustomServer()) return false;
+  if (isMobileDevice()) return false;
   if (isCheckingLocalhost || isRedirectingToLocalhost) return false;
 
   isCheckingLocalhost = true;
@@ -286,7 +292,7 @@ export async function checkAndAutoConnectLocalhost() {
     const res = await probeServer(`localhost:${SCAN_PORT}`, 800);
     if (res && (res.hostPort === 'localhost' || res.hostPort.startsWith('localhost:'))) {
       isRedirectingToLocalhost = true;
-      handleServerFound(res);
+      handleServerFound({ ...res, sessionOnly: true });
       return true;
     }
 
@@ -294,7 +300,7 @@ export async function checkAndAutoConnectLocalhost() {
     const wsAlive = await probeLocalhostWebSocket(800);
     if (wsAlive) {
       isRedirectingToLocalhost = true;
-      handleServerFound({ hostPort: `localhost:${SCAN_PORT}`, hostname: null, app: 'agy-babysitter' });
+      handleServerFound({ hostPort: `localhost:${SCAN_PORT}`, hostname: null, app: 'agy-babysitter', sessionOnly: true });
       return true;
     }
   } catch (err) {
@@ -305,23 +311,16 @@ export async function checkAndAutoConnectLocalhost() {
 }
 
 /**
- * Schedule automated scan ~10s after disconnect or immediately if initial boot failed.
- * Immediately checks localhost when outside localhost for fast automatic reconnects.
+ * Fallback discovery after the tunnel/origin has failed.
+ * On desktop, probes localhost as a fallback; mDNS/subnet scans are only run manually via Scan Network.
  * @param {boolean} immediate
  */
 export function scheduleAutoScan(immediate = false) {
   clearAutoScanTimer();
   if (immediate) {
     triggerAutoScan();
-  } else {
-    // If not currently on localhost, probe localhost immediately for automatic reconnect
-    if (window.location.hostname !== 'localhost') {
-      checkAndAutoConnectLocalhost();
-    }
-
-    autoScanTimeout = setTimeout(() => {
-      triggerAutoScan();
-    }, 10000); // 10 seconds after disconnect
+  } else if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && !isUsingCustomServer() && !isMobileDevice()) {
+    checkAndAutoConnectLocalhost();
   }
 }
 

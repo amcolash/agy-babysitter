@@ -39,14 +39,45 @@ export function normalizeServerUrl(raw) {
   }
 }
 
+function isLocalhostUrl(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    return u.hostname === 'localhost' || u.hostname.startsWith('127.');
+  } catch (e) {
+    return false;
+  }
+}
+
 /**
  * Get the currently active server base URL, or "" if using same-origin.
+ * Checks sessionStorage (temporary fallback) before localStorage (manual selection).
  * @returns {string}
  */
 export function getActiveServerUrl() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY_ACTIVE_SERVER) || '';
-    return normalizeServerUrl(stored);
+    const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const sessionStored = typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem(STORAGE_KEY_ACTIVE_SERVER) || '') : '';
+    const localStored = localStorage.getItem(STORAGE_KEY_ACTIVE_SERVER) || '';
+
+    // Clear stale localStorage HTTP targets on HTTPS origins so the tunnel is always tried first
+    if (localStored) {
+      const normalizedLocal = normalizeServerUrl(localStored);
+      if (!normalizedLocal || (isHttpsOrigin && normalizedLocal.startsWith('http://'))) {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
+      }
+    }
+
+    const active = normalizeServerUrl(sessionStored || localStorage.getItem(STORAGE_KEY_ACTIVE_SERVER) || '');
+    if (!active) return '';
+
+    // Never allow insecure non-localhost HTTP targets from an HTTPS page (prevents Mixed Content)
+    if (isHttpsOrigin && active.startsWith('http://') && !isLocalhostUrl(active)) {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
+      return '';
+    }
+
+    return active;
   } catch (e) {
     return '';
   }
@@ -55,13 +86,24 @@ export function getActiveServerUrl() {
 /**
  * Set the active server base URL (pass "" to reset to current origin).
  * @param {string} url
+ * @param {{ sessionOnly?: boolean }} [options]
  */
-export function setActiveServerUrl(url) {
+export function setActiveServerUrl(url, options = {}) {
   try {
     const normalized = normalizeServerUrl(url);
     if (normalized) {
-      localStorage.setItem(STORAGE_KEY_ACTIVE_SERVER, normalized);
+      if (options.sessionOnly && typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(STORAGE_KEY_ACTIVE_SERVER, normalized);
+      } else {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
+        }
+        localStorage.setItem(STORAGE_KEY_ACTIVE_SERVER, normalized);
+      }
     } else {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
+      }
       localStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
     }
   } catch (e) {}

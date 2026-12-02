@@ -5,7 +5,7 @@ import { handleServerQuota } from './quota.js';
 import { setFabDisabled } from './actions.js';
 import { setInputModalEnabled } from './inputModal.js';
 import { clearAppCacheAndReload } from './settings.js';
-import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState, checkAndAutoConnectLocalhost } from './discoveryUI.js';
+import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState } from './discoveryUI.js';
 import { apiUrl, wsUrl as buildWsUrl, isUsingCustomServer, setActiveServerUrl } from './serverTarget.js';
 
 // Full-screen Disconnected / Updating State Overlay
@@ -105,8 +105,8 @@ export function showDisconnectedOverlay(title, subtitle, options = {}) {
   disconnectedOverlay.classList.remove('hidden');
   updateStatus('disconnected', title || 'Connecting to Server...');
 
-  // Start background local network scan if not in the middle of server updating
-  if (!isServerUpdating) {
+  // Start localhost fallback check only after tunnel disconnect overlay is shown (and not for auth/update)
+  if (!isServerUpdating && !options.showAuthAction) {
     scheduleAutoScan(false);
   }
 
@@ -189,11 +189,6 @@ export function updateStatus(state, message) {
   setFabDisabled(!isConnected);
   setTerminalInputEnabled(isConnected);
   setInputModalEnabled(isConnected);
-
-  // If we see connecting / reconnecting / disconnected states outside localhost, check localhost immediately
-  if (!isConnected && typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
-    checkAndAutoConnectLocalhost();
-  }
 }
 
 export function getCurrentSession() {
@@ -279,17 +274,11 @@ async function checkAuthOrServerStatus() {
 }
 
 export function startPollingServerOnline() {
-  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && !isUsingCustomServer()) {
-    checkAndAutoConnectLocalhost();
-  }
   if (isPollingForOnline) return;
   isPollingForOnline = true;
   let delay = 1000;
 
   const checkOnline = async () => {
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && !isUsingCustomServer()) {
-      checkAndAutoConnectLocalhost();
-    }
     try {
       const res = await fetch(apiUrl('/api/sessions'), { cache: 'no-store', credentials: 'include' });
       // If redirected to an auth login page (e.g. Cloudflare Access), show auth option without wiping cache
@@ -362,9 +351,6 @@ if (typeof window !== 'undefined') {
 }
 
 export function scheduleReconnect(sessionName) {
-  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
-    checkAndAutoConnectLocalhost();
-  }
   if (reconnectTimer) return;
   const targetSession = sessionName || currentSession;
 
