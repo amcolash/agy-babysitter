@@ -90,6 +90,47 @@ export function computeDailyLeft(quota7d, atTimestamp = Date.now()) {
   };
 }
 
+function mergeWindowQuota(currentWin, incomingWin, now = Date.now()) {
+  if (!currentWin) return incomingWin;
+  if (!incomingWin) return currentWin;
+
+  const currRem = currentWin.remainingFraction ?? (1 - (currentWin.usedPercentage ?? 0) / 100);
+  const incRem = incomingWin.remainingFraction ?? (1 - (incomingWin.usedPercentage ?? 0) / 100);
+  const currReset = currentWin.resetTime ? new Date(currentWin.resetTime).getTime() : NaN;
+  const incReset = incomingWin.resetTime ? new Date(incomingWin.resetTime).getTime() : NaN;
+
+  // An unstarted/empty bucket (100% remaining) often reports a floating resetTime = now + window.
+  // Never let an unstarted bucket overwrite an active bucket whose reset window hasn't expired,
+  // and always let an active bucket replace an unstarted one.
+  if (currRem >= 1 && incRem < 1) {
+    return incomingWin;
+  }
+  if (currRem < 1 && incRem >= 1 && !isNaN(currReset) && currReset > now) {
+    return currentWin;
+  }
+
+  const RESET_JITTER_MS = 60_000;
+  if (!isNaN(incReset) && !isNaN(currReset)) {
+    if (incReset - currReset > RESET_JITTER_MS) {
+      return incomingWin;
+    }
+    if (currReset - incReset > RESET_JITTER_MS) {
+      return currentWin;
+    }
+  }
+
+  // Same cycle: prevent higher remaining / lower usage
+  const remainingFraction = Math.min(currRem, incRem);
+  const usedPct = Math.max(0, Math.min(100, (1 - remainingFraction) * 100));
+  const resetTime = incomingWin.resetTime || currentWin.resetTime;
+  return {
+    usedPercentage: parseFloat(usedPct.toFixed(2)),
+    remainingFraction,
+    resetTime,
+    resetRelative: formatRelativeTime(resetTime)
+  };
+}
+
 export function mergeQuota(current, incoming) {
   if (!current) return incoming;
   if (!incoming) return current;
@@ -110,80 +151,24 @@ export function mergeQuota(current, incoming) {
     return incoming;
   }
 
+  const now = Date.now();
   const result = {
     model: incoming.model || current.model || 'agy',
     modelId: incoming.modelId ?? current.modelId ?? '',
+    pool: incoming.pool || current.pool || incomingPool,
     contextWindowUsed: incoming.contextWindowUsed ?? current.contextWindowUsed ?? null,
     dailyLeft: null,
-    quota7d: null,
-    quota5h: null,
-    updatedAt: Date.now()
+    quota7d: mergeWindowQuota(current.quota7d, incoming.quota7d, now),
+    quota5h: mergeWindowQuota(current.quota5h, incoming.quota5h, now),
+    updatedAt: now
   };
 
-  // 1. Quota 7d: Monotonically decrease remaining (or increase used) unless reset window changed/refreshed
-  if (current.quota7d && incoming.quota7d) {
-    const currentReset7d = current.quota7d.resetTime ? new Date(current.quota7d.resetTime).getTime() : NaN;
-    const incomingReset7d = incoming.quota7d.resetTime ? new Date(incoming.quota7d.resetTime).getTime() : NaN;
-
-    if (!isNaN(incomingReset7d) && !isNaN(currentReset7d) && incomingReset7d > currentReset7d) {
-      // New weekly cycle detected
-      result.quota7d = incoming.quota7d;
-    } else if (!isNaN(incomingReset7d) && !isNaN(currentReset7d) && incomingReset7d < currentReset7d) {
-      // Stale weekly cycle from an older window
-      result.quota7d = current.quota7d;
-    } else {
-      // Same cycle: prevent higher remaining / lower usage
-      const currRem = current.quota7d.remainingFraction ?? (1 - (current.quota7d.usedPercentage ?? 0) / 100);
-      const incRem = incoming.quota7d.remainingFraction ?? (1 - (incoming.quota7d.usedPercentage ?? 0) / 100);
-      const remainingFraction = Math.min(currRem, incRem);
-      const usedPct = Math.max(0, Math.min(100, (1 - remainingFraction) * 100));
-      result.quota7d = {
-        usedPercentage: parseFloat(usedPct.toFixed(2)),
-        remainingFraction,
-        resetTime: current.quota7d.resetTime || incoming.quota7d.resetTime,
-        resetRelative: formatRelativeTime(current.quota7d.resetTime || incoming.quota7d.resetTime)
-      };
-    }
-  } else {
-    result.quota7d = incoming.quota7d || current.quota7d;
-  }
-
-  // 2. Daily Left: compute dynamically from quota7d and current local calendar day
-  // Since quota7d is monotonic within a cycle, computeDailyLeft will monotonically decrease during
-  // each calendar day and naturally step up at midnight when the new calendar day begins.
+  // Compute Daily Left dynamically from quota7d and current local calendar day
   if (result.quota7d) {
-    const computedDaily = computeDailyLeft(result.quota7d, Date.now());
+    const computedDaily = computeDailyLeft(result.quota7d, now);
     result.dailyLeft = computedDaily || incoming.dailyLeft || current.dailyLeft;
   } else {
     result.dailyLeft = incoming.dailyLeft || current.dailyLeft;
-  }
-
-  // 3. Quota 5h: Monotonically decrease remaining unless 5h reset window advanced
-  if (current.quota5h && incoming.quota5h) {
-    const currentReset5h = current.quota5h.resetTime ? new Date(current.quota5h.resetTime).getTime() : NaN;
-    const incomingReset5h = incoming.quota5h.resetTime ? new Date(incoming.quota5h.resetTime).getTime() : NaN;
-
-    if (!isNaN(incomingReset5h) && !isNaN(currentReset5h) && incomingReset5h > currentReset5h) {
-      // 5h window rolled over into the future
-      result.quota5h = incoming.quota5h;
-    } else if (!isNaN(incomingReset5h) && !isNaN(currentReset5h) && incomingReset5h < currentReset5h) {
-      // Stale 5h window
-      result.quota5h = current.quota5h;
-    } else {
-      // Same 5h window: prevent higher remaining / lower usage
-      const currRem = current.quota5h.remainingFraction ?? (1 - (current.quota5h.usedPercentage ?? 0) / 100);
-      const incRem = incoming.quota5h.remainingFraction ?? (1 - (incoming.quota5h.usedPercentage ?? 0) / 100);
-      const remainingFraction = Math.min(currRem, incRem);
-      const usedPct = Math.max(0, Math.min(100, (1 - remainingFraction) * 100));
-      result.quota5h = {
-        usedPercentage: parseFloat(usedPct.toFixed(2)),
-        remainingFraction,
-        resetTime: current.quota5h.resetTime || incoming.quota5h.resetTime,
-        resetRelative: formatRelativeTime(current.quota5h.resetTime || incoming.quota5h.resetTime)
-      };
-    }
-  } else {
-    result.quota5h = incoming.quota5h || current.quota5h;
   }
 
   return result;
@@ -217,26 +202,29 @@ export function saveQuota(payload) {
   return cachedQuota;
 }
 
+function refreshQuotaDerivedFields(data) {
+  if (!data) return data;
+  if (data.quota5h?.resetTime) {
+    data.quota5h.resetRelative = formatRelativeTime(data.quota5h.resetTime);
+  }
+  if (data.quota7d?.resetTime) {
+    data.quota7d.resetRelative = formatRelativeTime(data.quota7d.resetTime);
+    const computedDaily = computeDailyLeft(data.quota7d, Date.now());
+    if (computedDaily) {
+      data.dailyLeft = computedDaily;
+    }
+  }
+  return data;
+}
+
 export function getQuota() {
   if (cachedQuota) {
-    if (cachedQuota.quota5h?.resetTime) {
-      cachedQuota.quota5h.resetRelative = formatRelativeTime(cachedQuota.quota5h.resetTime);
-    }
-    if (cachedQuota.quota7d?.resetTime) {
-      cachedQuota.quota7d.resetRelative = formatRelativeTime(cachedQuota.quota7d.resetTime);
-    }
-    return cachedQuota;
+    return refreshQuotaDerivedFields(cachedQuota);
   }
   try {
     if (fs.existsSync(QUOTA_CACHE_FILE)) {
       const data = JSON.parse(fs.readFileSync(QUOTA_CACHE_FILE, 'utf-8'));
-      if (data.quota5h?.resetTime) {
-        data.quota5h.resetRelative = formatRelativeTime(data.quota5h.resetTime);
-      }
-      if (data.quota7d?.resetTime) {
-        data.quota7d.resetRelative = formatRelativeTime(data.quota7d.resetTime);
-      }
-      cachedQuota = data;
+      cachedQuota = refreshQuotaDerivedFields(data);
       return cachedQuota;
     }
   } catch (e) {}
