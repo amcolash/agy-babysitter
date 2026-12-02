@@ -3,6 +3,8 @@ import { sendInput, sendResize } from './socket.js';
 import { initSessions, loadSessions } from './sessions.js';
 import { initModal, initInfo } from './modal.js';
 import { initInputModal } from './inputModal.js';
+import { initPermissionModal } from './permissionModal.js';
+import { initFocusTraps } from './focusTrap.js';
 import { initActions } from './actions.js';
 import { initNotifications } from './notifications.js';
 import { initSettings } from './settings.js';
@@ -18,6 +20,8 @@ initSettings();
 initSessions();
 initModal();
 initInputModal();
+initPermissionModal();
+initFocusTraps();
 initActions();
 initDiscoveryUI();
 

@@ -515,10 +515,10 @@ export function connectTerminal(sessionName) {
           handleServerSessionLabels(payload.labels);
           return;
         } else if (payload.type === 'session_notification') {
-          handleServerSessionNotification(payload.session, payload.state, payload.targetClientId || null);
+          handleServerSessionNotification(payload.session, payload.state, payload.targetClientId || null, payload.prompt || null);
           return;
         } else if (payload.type === 'session_notifications_sync') {
-          handleServerSessionNotificationsSync(payload.states);
+          handleServerSessionNotificationsSync(payload.states, payload.prompts || {});
           return;
         } else if (payload.type === 'quota_changed' || payload.type === 'quota_sync') {
           handleServerQuota(payload.quota);
@@ -550,6 +550,21 @@ export function sendClearNotification(sessionName) {
   if (ws && ws.readyState === WebSocket.OPEN && sessionName) {
     ws.send(JSON.stringify({ type: 'clear_notification', session: sessionName }));
   }
+}
+
+export function sendPermissionResponse({ session, option, key, text } = {}) {
+  const targetSession = session || currentSession;
+  if (ws && ws.readyState === WebSocket.OPEN && targetSession) {
+    ws.send(JSON.stringify({
+      type: 'permission_response',
+      session: targetSession,
+      option,
+      key,
+      text
+    }));
+    return true;
+  }
+  return false;
 }
 
 export function getClientId() {

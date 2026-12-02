@@ -9,6 +9,8 @@ import { pruneSessionLabels, getSessionLabels, onSessionLabelsChange } from './s
 
 // Stores notification state per session: Map<sessionName, 'settled' | 'input' | null>
 const sessionStates = new Map();
+// Stores parsed permission/confirmation prompt details per session: Map<sessionName, Object>
+const sessionPrompts = new Map();
 // Tracks consecutive misses when an 'input' state is active, to debounce clearing
 const pendingInputMisses = new Map();
 // Tracks sessions where the user actively dismissed the current prompt notification
@@ -23,6 +25,18 @@ function getSessionsSignature(sessions) {
 }
 
 /**
+ * Strips ANSI escape sequences from terminal text for reliable pattern matching.
+ * @param {string} str
+ * @returns {string}
+ */
+export function stripAnsi(str) {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '');
+}
+
+/**
  * Detects if the terminal pane has an active thinking/spinner indicator (braille characters like ⣻, ⠋, ⠙)
  * in its active bottom lines.
  * @param {string} paneContent
@@ -31,7 +45,7 @@ function getSessionsSignature(sessions) {
 export function isPaneThinking(paneContent) {
   if (!paneContent || typeof paneContent !== 'string') return false;
   // Inspect only the bottom 10 lines where active spinners reside
-  const lines = paneContent.split('\n').slice(-10).join('\n');
+  const lines = stripAnsi(paneContent).split('\n').slice(-10).join('\n');
   return /[\u2800-\u28FF]/.test(lines);
 }
 
@@ -45,7 +59,8 @@ export function isPaneAwaitingConfirmation(paneContent) {
   if (!paneContent || typeof paneContent !== 'string') return false;
 
   // Inspect only the bottom 15 lines of the visible pane where active prompts reside
-  const lines = paneContent.split('\n').slice(-15).join('\n');
+  const plain = stripAnsi(paneContent);
+  const lines = plain.split('\n').slice(-15).join('\n');
 
   // Condition 1: Active interactive choice prompt (must have active navigation hint ↑/↓ AND menu choices with selection cursor)
   const hasNavCursor = /(?:↑\/↓|Navigate\s*·)/.test(lines);
@@ -63,7 +78,7 @@ export function isPaneAwaitingConfirmation(paneContent) {
   }
 
   // Condition 3: Generic interactive CLI prompt waiting at prompt line (e.g. [y/n] or (Y/n))
-  const lastLine = paneContent.trim().split('\n').pop() || '';
+  const lastLine = plain.trim().split('\n').pop() || '';
   if (/(?:\[y\/n\]|\([yY]\/[nN]\)|\[[yY]\/[nN]\])\s*$/i.test(lastLine)) {
     return true;
   }
@@ -72,23 +87,271 @@ export function isPaneAwaitingConfirmation(paneContent) {
 }
 
 /**
+ * Classifies a numbered option label into a UI button variant.
+ * @param {number} num
+ * @param {string} label
+ * @returns {{ variant: 'approve'|'always'|'deny'|'custom'|'default', isCustomInput: boolean }}
+ */
+function classifyPromptOption(num, label) {
+  const lower = label.toLowerCase();
+  const isCustomInput =
+    num === 4 ||
+    /\b(?:tell\s+.*what to do|type\s+(?:something|a\s+response|custom|your)|custom\s+(?:response|reply|instruction)|feedback)\b/i.test(lower);
+  if (isCustomInput) {
+    return { variant: 'custom', isCustomInput: true };
+  }
+  if (/^(?:no|cancel|reject|deny|skip|decline)\b/i.test(lower)) {
+    return { variant: 'deny', isCustomInput: false };
+  }
+  if (/always|don'?t ask again|this session|this workspace|allow all/i.test(lower)) {
+    return { variant: 'always', isCustomInput: false };
+  }
+  if (/^(?:yes|allow|run|proceed|approve|accept|continue|confirm)\b/i.test(lower)) {
+    return { variant: 'approve', isCustomInput: false };
+  }
+  return { variant: 'default', isCustomInput: false };
+}
+
+/**
+ * Parses an active permission/confirmation prompt from the visible tmux pane content.
+ * Returns null if no confirmation prompt is detected.
+ * @param {string} paneContent
+ * @returns {Object|null}
+ */
+export function parsePanePrompt(paneContent) {
+  if (!isPaneAwaitingConfirmation(paneContent)) return null;
+
+  const allRawLines = paneContent.split('\n');
+  while (allRawLines.length > 0 && !stripAnsi(allRawLines[allRawLines.length - 1]).trim()) {
+    allRawLines.pop();
+  }
+  const rawLines = allRawLines.slice(-60);
+  const plainLines = rawLines.map(stripAnsi);
+
+  const isDividerOrBorder = (line) => /^[\s─━═╭╮╰╯┌┐└┘│┃├┤┬┴┼]+$/.test(line);
+  const isNavHint = (line) => /(?:↑\/↓|Navigate\s*·|Enter\s+Select|Esc\s+(?:to\s+)?Cancel|Esc\s+to\s+dismiss)/i.test(line);
+  const isStatusLine = (line) => /Context:\s*\d+%.*Daily Left/i.test(line) || /^Quota\s+\d+[hd]/i.test(line);
+  const stripBoxEdge = (line) => line.replace(/^\s*[│┃]\s?/, '').replace(/\s?[│┃]\s*$/, '');
+  const stripAnsiBoxEdge = (line) =>
+    line
+      .replace(/^((?:\x1b\[[0-9;]*m)*)\s*[│┃]((?:\x1b\[[0-9;]*m)*)\s?/, '$1$2')
+      .replace(/\s?[│┃]((?:\x1b\[[0-9;]*m)*)\s*$/, '$1');
+
+  const optionStartRegex = /^\s*(?:([>›❯▶»])\s*)?(\d+)\.\s+(.+)$/;
+  const options = [];
+  let firstOptionIdx = -1;
+
+  // Find the LAST "1. ..." option in the bottom 25 lines so earlier numbered lists in chat output are never matched
+  const searchFloor = Math.max(0, plainLines.length - 25);
+  for (let i = plainLines.length - 1; i >= searchFloor; i--) {
+    const cleaned = stripBoxEdge(plainLines[i]);
+    if (isDividerOrBorder(cleaned) || isNavHint(cleaned) || isStatusLine(cleaned)) continue;
+    const match = cleaned.match(optionStartRegex);
+    if (match && parseInt(match[2], 10) === 1) {
+      firstOptionIdx = i;
+      break;
+    }
+  }
+
+  if (firstOptionIdx !== -1) {
+    for (let i = firstOptionIdx; i < plainLines.length; i++) {
+      const cleaned = stripBoxEdge(plainLines[i]);
+      if (isDividerOrBorder(cleaned) || isNavHint(cleaned) || isStatusLine(cleaned)) {
+        break;
+      }
+      const match = cleaned.match(optionStartRegex);
+      if (match) {
+        const num = parseInt(match[2], 10);
+        options.push({
+          number: num,
+          label: match[3].trim(),
+          selected: Boolean(match[1])
+        });
+      } else if (options.length > 0) {
+        const trimmed = cleaned.trim();
+        if (!trimmed) break;
+        // Wrapped continuation of previous option
+        options[options.length - 1].label += ' ' + trimmed;
+      }
+    }
+  }
+
+  if (options.length >= 2) {
+    // Extract title, reason & context (including ANSI-colored diff blocks) from lines above firstOptionIdx
+    const headerPlain = [];
+    const headerRaw = [];
+    let consecutiveBlanks = 0;
+    let seenDivider = false;
+    const isTopBoxBorder = (line) => /^\s*[╭┌][─━═]+[╮┐]\s*$/.test(line);
+    const isBottomBoxBorder = (line) => /^\s*[╰└][─━═]+[╯┘]\s*$/.test(line);
+    const isChatBoundary = (line) => /^(?:●\s+|▸\s*(?:Thought|Thinking)|[>›❯]\s+\S)/.test(line);
+    const isPromptHeaderLine = (line) =>
+      /(?:Requesting|Requires?)\s+permission|Run this command\?|Allow (?:calling|editing|writing|reading|access)|Do you want to /i.test(line);
+
+    for (let i = firstOptionIdx - 1; i >= Math.max(0, firstOptionIdx - 45); i--) {
+      const cleanedPlain = stripBoxEdge(plainLines[i]).trim();
+      const cleanedRaw = stripAnsiBoxEdge(rawLines[i]).replace(/\s+$/, '');
+
+      if (isChatBoundary(cleanedPlain)) {
+        break;
+      }
+      if (isBottomBoxBorder(cleanedPlain)) {
+        continue;
+      }
+      if (isTopBoxBorder(cleanedPlain)) {
+        const aboveIdx = i - 1;
+        if (aboveIdx >= 0) {
+          const abovePlain = stripBoxEdge(plainLines[aboveIdx]).trim();
+          const aboveRaw = stripAnsiBoxEdge(rawLines[aboveIdx]).replace(/\s+$/, '');
+          if (abovePlain && !isDividerOrBorder(abovePlain) && !isChatBoundary(abovePlain)) {
+            headerPlain.unshift(abovePlain);
+            headerRaw.unshift(aboveRaw);
+          }
+        }
+        break;
+      }
+      if (isDividerOrBorder(cleanedPlain)) {
+        // A horizontal divider inside a prompt often separates the section title (e.g. "Command" / "Edit") or diff from the question.
+        // Keep scanning upward if we haven't crossed a divider yet; if we hit a second divider above, stop.
+        if (seenDivider && headerPlain.length > 0) break;
+        seenDivider = true;
+        continue;
+      }
+      if (!cleanedPlain) {
+        consecutiveBlanks += 1;
+        if (headerPlain.length > 0) {
+          if (consecutiveBlanks >= 2) break;
+          // If we already passed the top section divider (e.g. above "Command"), a blank line ends the prompt block
+          if (seenDivider && /^(?:Command|Edit|Write|Read|Bash|Tool)\b/i.test(headerPlain[0])) {
+            break;
+          }
+          headerPlain.unshift('');
+          headerRaw.unshift('');
+        }
+        continue;
+      }
+      consecutiveBlanks = 0;
+      headerPlain.unshift(cleanedPlain);
+      headerRaw.unshift(cleanedRaw);
+    }
+
+    // Trim leading/trailing blank lines in header
+    while (headerPlain.length > 0 && !headerPlain[0]) {
+      headerPlain.shift();
+      headerRaw.shift();
+    }
+    while (headerPlain.length > 0 && !headerPlain[headerPlain.length - 1]) {
+      headerPlain.pop();
+      headerRaw.pop();
+    }
+
+    // Extract Reason line(s) and question title cleanly from header lines
+    let reason = '';
+    const filteredPlain = [];
+    const filteredRaw = [];
+    for (let idx = 0; idx < headerPlain.length; idx++) {
+      if (/^Reason:\s*\S/i.test(headerPlain[idx])) {
+        reason = reason ? `${reason}\n${headerPlain[idx]}` : headerPlain[idx];
+      } else {
+        filteredPlain.push(headerPlain[idx]);
+        filteredRaw.push(headerRaw[idx]);
+      }
+    }
+
+    let title = 'Permission Required';
+    if (filteredPlain.length > 0) {
+      const lastIdx = filteredPlain.length - 1;
+      const lastLine = filteredPlain[lastIdx];
+      const firstLine = filteredPlain[0];
+      if (isPromptHeaderLine(lastLine) || /^(?:Accept\s+this\s+file\s+edit|Apply\s+this\s+edit|Save\s+changes)\?/i.test(lastLine) || /\?$/.test(lastLine)) {
+        title = lastLine;
+        filteredPlain.pop();
+        filteredRaw.pop();
+      } else if (isPromptHeaderLine(firstLine) || /\?$/.test(firstLine) || filteredPlain.length === 1) {
+        title = firstLine;
+        filteredPlain.shift();
+        filteredRaw.shift();
+      } else {
+        title = firstLine;
+        filteredPlain.shift();
+        filteredRaw.shift();
+      }
+    }
+
+    const context = filteredPlain.join('\n').trim();
+    const contextRawSlice = filteredRaw;
+    while (contextRawSlice.length > 0 && !stripAnsi(contextRawSlice[0]).trim()) {
+      contextRawSlice.shift();
+    }
+    while (contextRawSlice.length > 0 && !stripAnsi(contextRawSlice[contextRawSlice.length - 1]).trim()) {
+      contextRawSlice.pop();
+    }
+    const contextAnsi = contextRawSlice.join('\n');
+
+    const enrichedOptions = options.map((opt) => {
+      const { variant, isCustomInput } = classifyPromptOption(opt.number, opt.label);
+      return {
+        number: opt.number,
+        label: opt.label,
+        selected: opt.selected,
+        variant,
+        isCustomInput,
+        key: String(opt.number)
+      };
+    });
+
+    return {
+      kind: 'numbered',
+      title,
+      reason,
+      context,
+      contextAnsi,
+      options: enrichedOptions
+    };
+  }
+
+  // Fallback for [y/n] or (Y/n) prompts
+  const nonEmptyIdx = [];
+  for (let i = 0; i < plainLines.length; i++) {
+    const t = stripBoxEdge(plainLines[i]).trim();
+    if (t && !isDividerOrBorder(t)) nonEmptyIdx.push(i);
+  }
+  const lastIdx = nonEmptyIdx[nonEmptyIdx.length - 1];
+  const lastLine = lastIdx !== undefined ? stripBoxEdge(plainLines[lastIdx]).trim() : 'Confirmation required';
+  const contextIdxs = nonEmptyIdx.slice(-4, -1);
+  const context = contextIdxs.map((idx) => stripBoxEdge(plainLines[idx]).trim()).join('\n').trim();
+  const contextAnsi = contextIdxs.map((idx) => stripAnsiBoxEdge(rawLines[idx]).replace(/\s+$/, '')).join('\n');
+  return {
+    kind: 'yn',
+    title: lastLine,
+    context,
+    contextAnsi,
+    options: [
+      { number: 1, label: 'Yes', selected: false, variant: 'approve', isCustomInput: false, key: 'y\r' },
+      { number: 2, label: 'No', selected: false, variant: 'deny', isCustomInput: false, key: 'n\r' }
+    ]
+  };
+}
+
+/**
  * Checks if a session's visible tmux pane is thinking or waiting for user confirmation
  * @param {string} sessionName
- * @returns {Promise<{ awaiting: boolean, thinking: boolean }>}
+ * @returns {Promise<{ awaiting: boolean, thinking: boolean, prompt: Object|null }>}
  */
 export function inspectSessionPane(sessionName) {
   return new Promise((resolve) => {
-    if (!sessionName) return resolve({ awaiting: false, thinking: false });
+    if (!sessionName) return resolve({ awaiting: false, thinking: false, prompt: null });
     exec(
-      `tmux capture-pane -t "=${sessionName}:" -p`,
+      `tmux capture-pane -e -t "=${sessionName}:" -p`,
       { encoding: 'utf-8', timeout: 2500, env: { ...process.env, PATH: AUGMENTED_PATH } },
       (err, stdout) => {
         if (err || !stdout) {
-          return resolve({ awaiting: false, thinking: false });
+          return resolve({ awaiting: false, thinking: false, prompt: null });
         }
         const awaiting = isPaneAwaitingConfirmation(stdout);
         const thinking = !awaiting && isPaneThinking(stdout);
-        resolve({ awaiting, thinking });
+        const prompt = awaiting ? parsePanePrompt(stdout) : null;
+        resolve({ awaiting, thinking, prompt });
       }
     );
   });
@@ -119,6 +382,7 @@ export function broadcastSessionsList(sessions = null) {
   for (const name of sessionStates.keys()) {
     if (!activeNames.has(name)) {
       sessionStates.delete(name);
+      sessionPrompts.delete(name);
       pendingInputMisses.delete(name);
       dismissedPromptSessions.delete(name);
     }
@@ -175,6 +439,10 @@ export function renameSessionTracking(oldName, newName) {
     sessionStates.set(newName, sessionStates.get(oldName));
     sessionStates.delete(oldName);
   }
+  if (sessionPrompts.has(oldName)) {
+    sessionPrompts.set(newName, sessionPrompts.get(oldName));
+    sessionPrompts.delete(oldName);
+  }
   if (pendingInputMisses.has(oldName)) {
     pendingInputMisses.set(newName, pendingInputMisses.get(oldName));
     pendingInputMisses.delete(oldName);
@@ -224,7 +492,7 @@ export async function checkSessionChanges() {
 
     // Inspect active session panes concurrently for permission prompts / interactive menus
     await Promise.all(currentSessions.map(async (session) => {
-      const { awaiting, thinking } = await inspectSessionPane(session.name);
+      const { awaiting, thinking, prompt } = await inspectSessionPane(session.name);
       const currentState = sessionStates.get(session.name);
 
       if (thinking) {
@@ -232,6 +500,7 @@ export async function checkSessionChanges() {
         // Agent is working; reset dismissed prompt tracking so the next prompt will notify
         pendingInputMisses.delete(session.name);
         dismissedPromptSessions.delete(session.name);
+        sessionPrompts.delete(session.name);
         if (currentState === 'input') {
           sessionStates.set(session.name, null);
           broadcastSessionNotification(session.name, null);
@@ -241,13 +510,21 @@ export async function checkSessionChanges() {
 
       if (awaiting) {
         pendingInputMisses.delete(session.name);
+        const prevPromptJson = sessionPrompts.has(session.name) ? JSON.stringify(sessionPrompts.get(session.name)) : null;
+        const nextPromptJson = prompt ? JSON.stringify(prompt) : null;
+        if (prompt) {
+          sessionPrompts.set(session.name, prompt);
+        } else {
+          sessionPrompts.delete(session.name);
+        }
+
         // If user already dismissed notifications for this prompt, do not re-notify
         if (dismissedPromptSessions.has(session.name)) {
           return;
         }
-        if (currentState !== 'input') {
+        if (currentState !== 'input' || prevPromptJson !== nextPromptJson) {
           sessionStates.set(session.name, 'input');
-          broadcastSessionNotification(session.name, 'input');
+          broadcastSessionNotification(session.name, 'input', prompt);
         }
       } else {
         // Prompt is no longer on screen: debounce before resetting dismissed status
@@ -256,6 +533,7 @@ export async function checkSessionChanges() {
         if (misses >= 3) {
           pendingInputMisses.delete(session.name);
           dismissedPromptSessions.delete(session.name);
+          sessionPrompts.delete(session.name);
           if (currentState === 'input') {
             sessionStates.set(session.name, null);
             broadcastSessionNotification(session.name, null);
@@ -304,12 +582,14 @@ export function setLastActiveClient(clientId, pushEndpoint = null) {
   }
 }
 
-export function broadcastSessionNotification(session, state) {
+export function broadcastSessionNotification(session, state, prompt = null) {
   if (!wssInstance || !session) return;
+  const resolvedPrompt = state === 'input' ? (prompt || sessionPrompts.get(session) || null) : null;
   const msg = JSON.stringify({
     type: 'session_notification',
     session,
     state,
+    prompt: resolvedPrompt,
     targetClientId: lastActiveClient.clientId
   });
   let anyClientVisible = false;
@@ -432,11 +712,14 @@ export function scheduleToolPermissionChecks(sessionName) {
       // Don't overwrite if session has already changed to another state (like 'settled')
       if (sessionStates.get(sessionName) === 'settled') return;
       if (dismissedPromptSessions.has(sessionName)) return;
-      const awaiting = await checkSessionAwaitingInput(sessionName);
+      const { awaiting, prompt } = await inspectSessionPane(sessionName);
       if (awaiting && sessionStates.get(sessionName) !== 'input') {
         pendingInputMisses.delete(sessionName);
+        if (prompt) {
+          sessionPrompts.set(sessionName, prompt);
+        }
         sessionStates.set(sessionName, 'input');
-        broadcastSessionNotification(sessionName, 'input');
+        broadcastSessionNotification(sessionName, 'input', prompt);
       }
     }, delay);
   }
@@ -450,6 +733,7 @@ export function markTurnStarted(sessionName) {
   if (!sessionName) return;
   pendingInputMisses.delete(sessionName);
   dismissedPromptSessions.delete(sessionName);
+  sessionPrompts.delete(sessionName);
   const prevState = sessionStates.get(sessionName);
   sessionStates.set(sessionName, null);
   if (prevState) {
@@ -465,6 +749,7 @@ export function clearNotification(sessionName) {
   if (!sessionName) return;
   pendingInputMisses.delete(sessionName);
   dismissedPromptSessions.add(sessionName);
+  sessionPrompts.delete(sessionName);
   const prevState = sessionStates.get(sessionName);
   sessionStates.set(sessionName, null);
   if (prevState) {
@@ -484,6 +769,20 @@ export function getAllNotificationStates() {
     }
   }
   return states;
+}
+
+/**
+ * Returns a map of all currently active parsed prompts across sessions
+ * @returns {Record<string, Object>}
+ */
+export function getAllSessionPrompts() {
+  const prompts = {};
+  for (const [name, prompt] of sessionPrompts.entries()) {
+    if (prompt && sessionStates.get(name) === 'input') {
+      prompts[name] = prompt;
+    }
+  }
+  return prompts;
 }
 
 /**
@@ -524,6 +823,7 @@ export function stopSessionMonitor() {
     unsubscribeLabels = null;
   }
   sessionStates.clear();
+  sessionPrompts.clear();
   pendingInputMisses.clear();
   dismissedPromptSessions.clear();
   wssInstance = null;
@@ -544,7 +844,9 @@ export default {
   checkSessionAwaitingInput,
   isPaneThinking,
   isPaneAwaitingConfirmation,
+  parsePanePrompt,
   markTurnStarted,
   clearNotification,
-  getAllNotificationStates
+  getAllNotificationStates,
+  getAllSessionPrompts
 };

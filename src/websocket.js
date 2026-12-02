@@ -8,6 +8,7 @@ import {
   markTurnStarted,
   clearNotification,
   getAllNotificationStates,
+  getAllSessionPrompts,
   broadcastSessionsList,
   setLastActiveClient
 } from './sessionMonitor.js';
@@ -169,8 +170,13 @@ export function setupWebSocketServer(server) {
       ws.send(JSON.stringify({ type: 'sessions_changed', sessions: currentSessions }));
 
       const initialStates = getAllNotificationStates();
+      const initialPrompts = getAllSessionPrompts();
       if (initialStates && Object.keys(initialStates).length > 0) {
-        ws.send(JSON.stringify({ type: 'session_notifications_sync', states: initialStates }));
+        ws.send(JSON.stringify({
+          type: 'session_notifications_sync',
+          states: initialStates,
+          prompts: initialPrompts
+        }));
       }
 
       const initialLabels = getSessionLabels();
@@ -255,6 +261,39 @@ export function setupWebSocketServer(server) {
               if (payload.action === 'approve') ptyProcess.write('y\n');
               else if (payload.action === 'deny') ptyProcess.write('n\n');
               else if (payload.action === 'enter') ptyProcess.write('\r');
+            }
+            return;
+          } else if (payload.type === 'permission_response') {
+            const activeSes = payload.session || currentAttachedSession || ws.sessionName;
+            if (activeSes) {
+              markTurnStarted(activeSes);
+            }
+            const writeTarget = (str) => {
+              if (ptyProcess && (!activeSes || activeSes === currentAttachedSession)) {
+                ptyProcess.write(str);
+              } else if (activeSes) {
+                if (str === '\r') {
+                  sendTmuxKeys(activeSes, 'Enter');
+                } else {
+                  sendTmuxKeys(activeSes, `-l ${JSON.stringify(str)}`);
+                }
+              }
+            };
+            const optionKey = payload.key !== undefined ? String(payload.key) : String(payload.option || '');
+            const customText = typeof payload.text === 'string' ? payload.text.replace(/[\r\n]+/g, ' ').trim() : '';
+            if (customText) {
+              if (optionKey) {
+                writeTarget(optionKey);
+              }
+              setTimeout(() => {
+                if (isClosed) return;
+                writeTarget(customText);
+                setTimeout(() => {
+                  if (!isClosed) writeTarget('\r');
+                }, 40);
+              }, 120);
+            } else if (optionKey) {
+              writeTarget(optionKey);
             }
             return;
           } else if (payload.type === 'ping') {

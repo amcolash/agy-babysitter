@@ -255,10 +255,32 @@ export function renameSessionNotification(oldName, newName) {
   }
 }
 
-export function handleServerSessionNotification(sessionName, state, targetClientId = null) {
+export function getSessionPrompt(sessionName) {
+  if (!sessionName) return null;
+  const s = getSessionState(sessionName);
+  return s.prompt || null;
+}
+
+function dispatchSessionPromptEvent(sessionName, state, prompt) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('agy:session-prompt', {
+    detail: { session: sessionName, state, prompt: prompt || null }
+  }));
+}
+
+export function handleServerSessionNotification(sessionName, state, targetClientId = null, prompt = null) {
   if (!sessionName) return;
   const s = getSessionState(sessionName);
   const prevState = s.notified;
+  const nextPrompt = state === 'input' ? (prompt || null) : null;
+  const prevPromptJson = s.prompt ? JSON.stringify(s.prompt) : null;
+  const nextPromptJson = nextPrompt ? JSON.stringify(nextPrompt) : null;
+  const promptChanged = prevPromptJson !== nextPromptJson;
+
+  s.prompt = nextPrompt;
+  if (promptChanged || prevState !== state) {
+    dispatchSessionPromptEvent(sessionName, state, nextPrompt);
+  }
 
   if (prevState === state) return;
   if (
@@ -398,12 +420,14 @@ export async function sendTestPushNotification() {
   return res.json();
 }
 
-export function handleServerSessionNotificationsSync(states) {
+export function handleServerSessionNotificationsSync(states, prompts = {}) {
   if (!states) return;
   let changed = false;
   const current = getCurrentSession();
   for (const [name, state] of Object.entries(states)) {
     const s = getSessionState(name);
+    const nextPrompt = state === 'input' ? (prompts[name] || null) : null;
+    s.prompt = nextPrompt;
     if (s.notified !== state) {
       s.notified = state;
       s.notifiedAt = state ? Date.now() : 0;
@@ -414,6 +438,9 @@ export function handleServerSessionNotificationsSync(states) {
     }
     if (state === 'settled' && current === name && typeof document !== 'undefined' && document.hasFocus() && !document.hidden) {
       scheduleFocusDismiss(name, 6000);
+    }
+    if (name === current && state === 'input' && nextPrompt) {
+      dispatchSessionPromptEvent(name, state, nextPrompt);
     }
   }
   if (changed) {
@@ -430,6 +457,7 @@ export function onSessionConnected(sessionName) {
   state.lastSnapshot = null;
   state.focusedAt = Date.now();
   // Preserve notification state on connect so the bell remains visible until actual user interaction
+  dispatchSessionPromptEvent(sessionName, state.notified, state.notified === 'input' ? state.prompt : null);
 }
 
 let mouseOriginX = null;
@@ -440,8 +468,19 @@ export function resetMouseOrigin() {
   mouseOriginY = null;
 }
 
+function isPermissionModalVisible() {
+  if (typeof document === 'undefined') return false;
+  const el = document.getElementById('permission-modal-overlay');
+  return Boolean(el && !el.classList.contains('hidden'));
+}
+
 function handleMouseMove(e) {
   if (!e || typeof e.clientX !== 'number' || typeof e.clientY !== 'number') return;
+  if (isPermissionModalVisible()) {
+    mouseOriginX = null;
+    mouseOriginY = null;
+    return;
+  }
   const current = getCurrentSession();
   if (!current) {
     mouseOriginX = null;
@@ -520,6 +559,7 @@ export function markTurnStarted(sessionName = null) {
 
 export function handleUserInteraction(e) {
   unlockAudio();
+  if (isPermissionModalVisible()) return;
   const current = getCurrentSession();
   if (current) {
     const s = getSessionState(current);

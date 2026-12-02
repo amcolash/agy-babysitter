@@ -324,9 +324,15 @@ export function initTerminal(onInput, onResize) {
     return Math.hypot(dx, dy);
   }
 
+  const UI_OVERLAY_SELECTOR =
+    'button, select, input, textarea, a, #fab-container, #btn-open-drawer, #empty-session-state, #server-disconnected-state, #input-popup-overlay, #permission-modal-overlay, #modal-overlay, #label-modal-overlay, #rename-modal-overlay, #settings-modal-overlay, #scan-modal-overlay';
+
   terminalContainer.addEventListener(
     "touchstart",
     (e) => {
+      if (e.target && e.target.closest(UI_OVERLAY_SELECTOR)) {
+        return;
+      }
       if (e.touches.length === 1) {
         startTouchX = e.touches[0].clientX;
         startTouchY = e.touches[0].clientY;
@@ -347,6 +353,9 @@ export function initTerminal(onInput, onResize) {
   terminalContainer.addEventListener(
     "touchmove",
     (e) => {
+      if (e.target && e.target.closest(UI_OVERLAY_SELECTOR)) {
+        return;
+      }
       // Two-finger Pinch to Zoom / Font Resize on mobile
       if (e.touches.length === 2 && initialPinchDistance && isMobileDevice()) {
         e.preventDefault();
@@ -407,7 +416,7 @@ export function initTerminal(onInput, onResize) {
       if (e.touches.length === 0) {
         if (!hasMovedTouch && isMobileDevice()) {
           // If tap occurred on a button or UI control inside terminalContainer, do not open input modal
-          if (e.target && e.target.closest('button, select, input, textarea, a, #btn-open-drawer, #empty-session-state, #server-disconnected-state, #input-popup-overlay, #modal-overlay')) {
+          if (e.target && e.target.closest(UI_OVERLAY_SELECTOR)) {
             initialPinchDistance = null;
             return;
           }
@@ -472,7 +481,7 @@ export function initTerminal(onInput, onResize) {
 
   // Ensure terminal receives focus on desktop, or opens input composer on mobile/tablet
   terminalContainer.addEventListener("click", (e) => {
-    if (e.target && e.target.closest('button, select, input, textarea, a, #btn-open-drawer, #empty-session-state, #server-disconnected-state, #input-popup-overlay, #modal-overlay')) {
+    if (e.target && e.target.closest(UI_OVERLAY_SELECTOR)) {
       return;
     }
     if (isMobileDevice()) {

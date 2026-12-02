@@ -336,20 +336,23 @@ html, body {
 
 /* Modal Overlay Transitions */
 .modal-overlay,
-.input-popup-overlay {
+.input-popup-overlay,
+.permission-modal-overlay {
   transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
 .modal-overlay.hidden,
-.input-popup-overlay.hidden {
+.input-popup-overlay.hidden,
+.permission-modal-overlay.hidden {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   display: none;
 }
 
-/* Safe area padding for centered input popup */
-.input-popup-overlay {
+/* Safe area padding for centered input & permission popups */
+.input-popup-overlay,
+.permission-modal-overlay {
   padding-top: max(0.75rem, env(safe-area-inset-top));
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   padding-left: max(0.75rem, env(safe-area-inset-left));
