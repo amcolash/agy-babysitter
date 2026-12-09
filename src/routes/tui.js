@@ -18,9 +18,11 @@ import {
   isQuotaOverlayOpen,
   isTasksOverlayOpen,
   isResumeOverlayOpen,
+  isModelOverlayOpen,
   parseQuotaPane,
   parseTasksPane,
   parseResumePane,
+  parseModelPane,
   extractStatusBarWorkspace
 } from '../tuiParser.js';
 
@@ -31,24 +33,28 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function normalizeKind(rawKind) {
   if (rawKind === 'tasks') return 'tasks';
   if (rawKind === 'resume') return 'resume';
+  if (rawKind === 'model') return 'model';
   return 'quota';
 }
 
 function isOverlayOpen(kind, plain) {
   if (kind === 'tasks') return isTasksOverlayOpen(plain);
   if (kind === 'resume') return isResumeOverlayOpen(plain);
+  if (kind === 'model') return isModelOverlayOpen(plain);
   return isQuotaOverlayOpen(plain);
 }
 
 function parseOverlay(kind, captured) {
   if (kind === 'tasks') return parseTasksPane(captured);
   if (kind === 'resume') return parseResumePane(captured);
+  if (kind === 'model') return parseModelPane(captured);
   return parseQuotaPane(captured);
 }
 
 function getCommandForKind(kind) {
   if (kind === 'tasks') return '/tasks';
   if (kind === 'resume') return '/resume';
+  if (kind === 'model') return '/model';
   return '/quota';
 }
 
@@ -66,7 +72,8 @@ router.get('/sessions/:name/tui/status', async (req, res) => {
       inputEmpty: isInputBoxEmpty(captured.plain),
       quotaOpen: isQuotaOverlayOpen(captured.plain),
       tasksOpen: isTasksOverlayOpen(captured.plain),
-      resumeOpen: isResumeOverlayOpen(captured.plain)
+      resumeOpen: isResumeOverlayOpen(captured.plain),
+      modelOpen: isModelOverlayOpen(captured.plain)
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -107,9 +114,17 @@ router.post('/sessions/:name/tui/open', async (req, res) => {
         await sleep(70);
         captured = await captureSessionPane(sessionName);
         if (isOverlayOpen(kind, captured.plain)) {
-          if (kind !== 'resume') break;
-          const resumeParsed = parseResumePane(captured);
-          if (resumeParsed.sessions.length > 0 || resumeParsed.emptyMessage) {
+          if (kind === 'resume') {
+            const resumeParsed = parseResumePane(captured);
+            if (resumeParsed.sessions.length > 0 || resumeParsed.emptyMessage) {
+              break;
+            }
+          } else if (kind === 'model') {
+            const modelParsed = parseModelPane(captured);
+            if (modelParsed.models.length > 0) {
+              break;
+            }
+          } else {
             break;
           }
         }
@@ -308,9 +323,9 @@ router.post('/sessions/:name/tui/tasks/kill', async (req, res) => {
 });
 
 /**
- * Sends /clear to the session if the input box is empty.
+ * Sends a one-shot slash command (/clear or /compact) if the input box is empty.
  */
-router.post('/sessions/:name/tui/clear', async (req, res) => {
+async function handleOneShotSlashCommand(req, res, cmd) {
   const sessionName = req.params.name;
   if (!hasSession(sessionName)) {
     return res.status(404).json({ error: `Session '${sessionName}' not found` });
@@ -320,20 +335,163 @@ router.post('/sessions/:name/tui/clear', async (req, res) => {
     let captured = await captureSessionPane(sessionName);
     if (!isInputBoxEmpty(captured.plain)) {
       return res.status(409).json({
-        error: 'Input box has text; clear it before running /clear.',
+        error: `Input box has text; clear it before running ${cmd}.`,
         inputEmpty: false
       });
     }
 
-    console.log(`[TUI] Sending '/clear' to session '${sessionName}'`);
-    sendTmuxKeys(sessionName, '-l "/clear"');
+    console.log(`[TUI] Sending '${cmd}' to session '${sessionName}'`);
+    sendTmuxKeys(sessionName, `-l ${JSON.stringify(cmd)}`);
     await sleep(75);
     sendTmuxKeys(sessionName, 'Enter');
 
     await sleep(300);
     captured = await captureSessionPane(sessionName);
-    if (hasCommandInInput(captured.plain, '/clear')) {
+    if (hasCommandInInput(captured.plain, cmd)) {
       sendTmuxKeys(sessionName, 'Enter');
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+}
+
+router.post('/sessions/:name/tui/clear', (req, res) => handleOneShotSlashCommand(req, res, '/clear'));
+router.post('/sessions/:name/tui/compact', (req, res) => handleOneShotSlashCommand(req, res, '/compact'));
+
+/**
+ * Helper to navigate the /model list cursor to targetIndex using Up/Down arrows.
+ */
+async function alignModelCursor(sessionName, requestedIndex, expectedTitle = '') {
+  let captured = await captureSessionPane(sessionName);
+  let parsed = parseModelPane(captured);
+
+  if (!parsed.isOpen) {
+    return { errorStatus: 409, error: 'Model view is not currently open in this session.', parsed };
+  }
+
+  let targetIndex = requestedIndex;
+  if (expectedTitle) {
+    const exactIdx = parsed.models.findIndex((m) => m.title === expectedTitle);
+    if (exactIdx !== -1) targetIndex = exactIdx;
+  }
+
+  if (targetIndex < 0 || targetIndex >= parsed.models.length) {
+    return { errorStatus: 404, error: 'Target model is no longer in the list.', parsed };
+  }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const currentIdx = parsed.selectedIndex >= 0 ? parsed.selectedIndex : 0;
+    const delta = targetIndex - currentIdx;
+    if (delta === 0) break;
+
+    const keyName = delta > 0 ? 'Down' : 'Up';
+    const steps = Math.min(Math.abs(delta), 30);
+    for (let s = 0; s < steps; s++) {
+      sendTmuxKeys(sessionName, keyName);
+      await sleep(50);
+    }
+
+    await sleep(100);
+    captured = await captureSessionPane(sessionName);
+    parsed = parseModelPane(captured);
+
+    if (expectedTitle) {
+      const updatedIdx = parsed.models.findIndex((m) => m.title === expectedTitle);
+      if (updatedIdx !== -1) targetIndex = updatedIdx;
+    }
+  }
+
+  if (parsed.selectedIndex !== -1 && parsed.selectedIndex !== targetIndex) {
+    return {
+      errorStatus: 409,
+      error: `Could not align selection on target model (selected ${parsed.selectedIndex}, wanted ${targetIndex}).`,
+      parsed
+    };
+  }
+
+  return { errorStatus: null, targetIndex, parsed };
+}
+
+/**
+ * Focuses a model in /model using Up/Down without confirming, returning its effort options.
+ */
+router.post('/sessions/:name/tui/model/focus', async (req, res) => {
+  const sessionName = req.params.name;
+  const requestedIndex = Number(req.body?.targetIndex);
+  const expectedTitle = typeof req.body?.expectedTitle === 'string' ? req.body.expectedTitle : '';
+
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+  if (!Number.isInteger(requestedIndex) || requestedIndex < 0) {
+    return res.status(400).json({ error: 'Valid targetIndex is required' });
+  }
+
+  try {
+    const aligned = await alignModelCursor(sessionName, requestedIndex, expectedTitle);
+    if (aligned.errorStatus) {
+      return res.status(aligned.errorStatus).json({ error: aligned.error, ...aligned.parsed });
+    }
+    let parsed = aligned.parsed;
+    if (parsed.thinkingOptions.length < 2) {
+      await sleep(100);
+      const captured = await captureSessionPane(sessionName);
+      parsed = parseModelPane(captured);
+    }
+    return res.json({ success: true, ...parsed });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Navigates to a target model in /model using Up/Down (and Left/Right if thinkingControlMode === 'arrows'),
+ * verifies selection, and presses Enter to apply.
+ */
+router.post('/sessions/:name/tui/model/select', async (req, res) => {
+  const sessionName = req.params.name;
+  const requestedIndex = Number(req.body?.targetIndex);
+  const expectedTitle = typeof req.body?.expectedTitle === 'string' ? req.body.expectedTitle : '';
+  const thinkingDelta = Number(req.body?.thinkingDelta) || 0;
+
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+  if (!Number.isInteger(requestedIndex) || requestedIndex < 0) {
+    return res.status(400).json({ error: 'Valid targetIndex is required' });
+  }
+
+  try {
+    const aligned = await alignModelCursor(sessionName, requestedIndex, expectedTitle);
+    if (aligned.errorStatus) {
+      return res.status(aligned.errorStatus).json({ error: aligned.error, ...aligned.parsed });
+    }
+
+    console.log(
+      `[TUI] model/select on '${sessionName}': target=${aligned.targetIndex}, selected=${aligned.parsed.selectedIndex}, thinkingDelta=${thinkingDelta}`
+    );
+
+    // Adjust thinking level with Left/Right if applicable
+    if (thinkingDelta !== 0) {
+      const lrKey = thinkingDelta > 0 ? 'Right' : 'Left';
+      const steps = Math.min(Math.abs(thinkingDelta), 10);
+      for (let s = 0; s < steps; s++) {
+        sendTmuxKeys(sessionName, lrKey);
+        await sleep(60);
+      }
+      await sleep(100);
+    }
+
+    sendTmuxKeys(sessionName, 'Enter');
+
+    for (let i = 0; i < 15; i++) {
+      await sleep(100);
+      const captured = await captureSessionPane(sessionName);
+      if (hasActivePromptAtBottom(captured.plain) || !isModelOverlayOpen(captured.plain)) {
+        break;
+      }
     }
 
     return res.json({ success: true });

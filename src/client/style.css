@@ -390,6 +390,53 @@ html, body {
   background-color: color-mix(in srgb, var(--color-doom-blue) 12%, transparent);
 }
 
+/* Thematic Doom One Range Slider */
+.doom-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-doom-bg-alt);
+  border: 1px solid var(--color-doom-border);
+  outline: none;
+}
+
+.doom-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--color-doom-magenta);
+  border: 2px solid var(--color-doom-bg-dark);
+  box-shadow: 0 0 0 1px var(--color-doom-magenta), 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.doom-range-slider::-webkit-slider-thumb:hover,
+.doom-range-slider:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.12);
+  background: var(--color-doom-violet);
+}
+
+.doom-range-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-doom-bg-alt);
+  border: 1px solid var(--color-doom-border);
+}
+
+.doom-range-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--color-doom-magenta);
+  border: 2px solid var(--color-doom-bg-dark);
+  box-shadow: 0 0 0 1px var(--color-doom-magenta), 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
 .picker-item {
   display: flex;
   align-items: center;

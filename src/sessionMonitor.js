@@ -6,7 +6,7 @@ import { touchWakelock } from './wakelock.js';
 import { listSessions } from './tmuxManager.js';
 import { AUGMENTED_PATH } from './config.js';
 import { pruneSessionLabels, getSessionLabels, onSessionLabelsChange } from './sessionLabels.js';
-import { isQuotaOverlayOpen, isTasksOverlayOpen, isResumeOverlayOpen } from './tuiParser.js';
+import { isQuotaOverlayOpen, isTasksOverlayOpen, isResumeOverlayOpen, isModelOverlayOpen } from './tuiParser.js';
 
 // Stores notification state per session: Map<sessionName, 'settled' | 'input' | null>
 const sessionStates = new Map();
@@ -61,8 +61,8 @@ export function isPaneAwaitingConfirmation(paneContent) {
 
   // Inspect only the bottom 15 lines of the visible pane where active prompts reside
   const plain = stripAnsi(paneContent);
-  // Do not mistake /quota, /tasks, or /resume TUI overlays for a permission prompt
-  if (isQuotaOverlayOpen(plain) || isTasksOverlayOpen(plain) || isResumeOverlayOpen(plain)) {
+  // Do not mistake /quota, /tasks, /resume, or /model TUI overlays for a permission prompt
+  if (isQuotaOverlayOpen(plain) || isTasksOverlayOpen(plain) || isResumeOverlayOpen(plain) || isModelOverlayOpen(plain)) {
     return false;
   }
   const lines = plain.split('\n').slice(-15).join('\n');

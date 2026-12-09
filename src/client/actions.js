@@ -3,13 +3,17 @@ import { safeFetchJson } from './api.js';
 import { openQuotaModal } from './quotaModal.js';
 import { openTasksModal } from './tasksModal.js';
 import { openResumeModal } from './resumeModal.js';
+import { openModelModal } from './modelModal.js';
 import { showToast } from './toast.js';
 import { isMobileDevice } from './terminal.js';
 
 const fabContainer = document.getElementById('fab-container');
 const btnFab = document.getElementById('btn-fab');
 const fabMenu = document.getElementById('fab-menu');
+const fabCommandsSection = document.getElementById('fab-commands-section');
 const btnFabClear = document.getElementById('btn-fab-clear');
+const btnFabCompact = document.getElementById('btn-fab-compact');
+const btnFabModel = document.getElementById('btn-fab-model');
 const btnFabResume = document.getElementById('btn-fab-resume');
 const btnFabQuota = document.getElementById('btn-fab-quota');
 const btnFabTasks = document.getElementById('btn-fab-tasks');
@@ -60,7 +64,10 @@ export function setFabDisabled(disabled) {
 async function refreshFabCommandVisibility() {
   const session = getCurrentSession();
   if (!session) {
+    if (fabCommandsSection) fabCommandsSection.classList.add('hidden');
     if (btnFabClear) btnFabClear.classList.add('hidden');
+    if (btnFabCompact) btnFabCompact.classList.add('hidden');
+    if (btnFabModel) btnFabModel.classList.add('hidden');
     if (btnFabResume) btnFabResume.classList.add('hidden');
     if (btnFabQuota) btnFabQuota.classList.add('hidden');
     if (btnFabTasks) btnFabTasks.classList.add('hidden');
@@ -71,15 +78,24 @@ async function refreshFabCommandVisibility() {
     const status = await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/status`);
     if (!isFabOpen) return;
     const canShowClear = Boolean(status.inputEmpty);
+    const canShowCompact = Boolean(status.inputEmpty);
+    const canShowModel = Boolean(status.inputEmpty || status.modelOpen);
     const canShowResume = Boolean(status.inputEmpty || status.resumeOpen);
     const canShowQuota = Boolean(status.inputEmpty || status.quotaOpen);
     const canShowTasks = Boolean(status.inputEmpty || status.tasksOpen);
+    const anyCommand = canShowClear || canShowCompact || canShowModel || canShowResume || canShowQuota || canShowTasks;
+    if (fabCommandsSection) fabCommandsSection.classList.toggle('hidden', !anyCommand);
     if (btnFabClear) btnFabClear.classList.toggle('hidden', !canShowClear);
+    if (btnFabCompact) btnFabCompact.classList.toggle('hidden', !canShowCompact);
+    if (btnFabModel) btnFabModel.classList.toggle('hidden', !canShowModel);
     if (btnFabResume) btnFabResume.classList.toggle('hidden', !canShowResume);
     if (btnFabQuota) btnFabQuota.classList.toggle('hidden', !canShowQuota);
     if (btnFabTasks) btnFabTasks.classList.toggle('hidden', !canShowTasks);
   } catch (e) {
+    if (fabCommandsSection) fabCommandsSection.classList.add('hidden');
     if (btnFabClear) btnFabClear.classList.add('hidden');
+    if (btnFabCompact) btnFabCompact.classList.add('hidden');
+    if (btnFabModel) btnFabModel.classList.add('hidden');
     if (btnFabResume) btnFabResume.classList.add('hidden');
     if (btnFabQuota) btnFabQuota.classList.add('hidden');
     if (btnFabTasks) btnFabTasks.classList.add('hidden');
@@ -92,7 +108,10 @@ export function toggleFabMenu(forceState = null) {
   if (!fabMenu || !btnFab) return;
 
   if (isFabOpen) {
+    if (fabCommandsSection) fabCommandsSection.classList.add('hidden');
     if (btnFabClear) btnFabClear.classList.add('hidden');
+    if (btnFabCompact) btnFabCompact.classList.add('hidden');
+    if (btnFabModel) btnFabModel.classList.add('hidden');
     if (btnFabResume) btnFabResume.classList.add('hidden');
     if (btnFabQuota) btnFabQuota.classList.add('hidden');
     if (btnFabTasks) btnFabTasks.classList.add('hidden');
@@ -142,6 +161,33 @@ export function initActions() {
       } catch (err) {
         showToast(`Clear failed: ${err.message}`, 'error');
       }
+    });
+  }
+
+  if (btnFabCompact) {
+    btnFabCompact.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (isFabDisabled) return;
+      toggleFabMenu(false);
+      const session = getCurrentSession();
+      if (!session) return;
+      try {
+        await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/compact`, {
+          method: 'POST'
+        });
+        showToast('Compacting context...', 'success');
+      } catch (err) {
+        showToast(`Compact failed: ${err.message}`, 'error');
+      }
+    });
+  }
+
+  if (btnFabModel) {
+    btnFabModel.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isFabDisabled) return;
+      toggleFabMenu(false);
+      openModelModal();
     });
   }
 

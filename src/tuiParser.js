@@ -630,3 +630,258 @@ export function parseResumePane(captured) {
     raw
   };
 }
+
+const THINKING_LEVEL_ORDER = ['off', 'none', 'minimal', 'low', 'medium', 'high', 'max', 'xhigh'];
+
+function normalizeThinkingLevel(raw) {
+  if (!raw) return '';
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'med') return 'Medium';
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/**
+ * Extracts the active model & optional thinking level from agy's bottom status bar:
+ * e.g. "... │ agy-babysitter (main*) │ Gemini 4 Hydrogen (Medium)"
+ * @param {string} plain
+ * @returns {{ model: string, thinkingLevel: string }}
+ */
+export function extractStatusBarModel(plain) {
+  if (!plain) return { model: '', thinkingLevel: '' };
+  const lines = plain.split('\n').slice(-10);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (/Context:\s*\d+%.*Daily Left/i.test(line)) {
+      const parts = line.split('│').map((p) => p.trim());
+      if (parts.length >= 4 && parts[3]) {
+        const rawModel = parts[3];
+        const parenMatch = rawModel.match(/^(.*?)\s*\((Off|None|Minimal|Low|Med(?:ium)?|High|Max|XHigh)\)\s*$/i);
+        if (parenMatch) {
+          return {
+            model: parenMatch[1].trim(),
+            thinkingLevel: normalizeThinkingLevel(parenMatch[2])
+          };
+        }
+        return { model: rawModel, thinkingLevel: '' };
+      }
+    }
+  }
+  return { model: '', thinkingLevel: '' };
+}
+
+/**
+ * Detects whether the pane currently displays an agy /model overlay.
+ * @param {string} plain
+ * @returns {boolean}
+ */
+export function isModelOverlayOpen(plain) {
+  if (!plain) return false;
+  if (hasActivePromptAtBottom(plain)) return false;
+  const tail = getActiveTailLines(plain, 40).join('\n');
+  const hasModelHeader = /(?:^|\n)\s*[╭┌│]?\s*(?:Select\s+Model|Choose\s+(?:a\s+)?Model|Model\s+Selection|Models?\s*(?:&|and)\s*Thinking|Switch\s+Model|Models?)\b/i.test(tail);
+  const hasModelHint = /(?:↑\/↓|←\/→|Thinking|Effort|Reasoning|Enter\s+(?:to\s+)?(?:select|confirm)|Esc\s+(?:to\s+)?(?:close|dismiss|cancel|back)|Keyboard:)/i.test(tail);
+  return hasModelHeader && hasModelHint;
+}
+
+/**
+ * Parses /model overlay content from captured pane output.
+ * Supports:
+ * - Separate rows per model+level (e.g. "Gemini 4 Neon (Low)", "Gemini 4 Neon (Medium)")
+ * - One row per model with inline/footer thinking selector (e.g. "Thinking: Low | Medium | High")
+ * @param {{ raw: string, plain: string, rawLines: string[], plainLines: string[] }} captured
+ */
+export function parseModelPane(captured) {
+  const { raw, plain, rawLines, plainLines } = captured;
+  const isOpen = isModelOverlayOpen(plain);
+  const statusBarModel = extractStatusBarModel(plain);
+
+  const startOffset = Math.max(0, plainLines.length - 55);
+  const windowPlain = plainLines.slice(startOffset);
+  const windowRaw = rawLines.slice(startOffset);
+
+  let headerIdx = -1;
+  for (let i = windowPlain.length - 1; i >= 0; i--) {
+    const cleaned = stripBoxEdges(windowPlain[i]);
+    if (/^(?:Select\s+Model|Choose\s+(?:a\s+)?Model|Model\s+Selection|Models?\s*(?:&|and)\s*Thinking|Switch\s+Model|Models?)\b/i.test(cleaned)) {
+      headerIdx = i;
+      break;
+    }
+  }
+
+  const sliceStart = headerIdx !== -1 ? headerIdx + 1 : 0;
+  const models = [];
+  let selectedIndex = -1;
+  let thinkingOptions = [];
+  let activeThinkingLevel = statusBarModel.thinkingLevel || '';
+  let effortDescription = '';
+  let thinkingControlMode = 'none'; // 'rows' | 'arrows' | 'none'
+
+  const cursorRegex = /^([>›❯▶»])\s*(.+)$/;
+  const footerRegex = /(?:↑\/↓|←\/→|Navigate|Keyboard:|Enter\s+(?:to\s+)?(?:select|confirm)|Esc\s+(?:to\s+)?(?:close|dismiss|back|cancel)|Press\s+Esc)/i;
+  const levelRegex = /\b(Off|None|Minimal|Low|Med(?:ium)?|High|Max|XHigh)\b/gi;
+
+  let inEffortSection = false;
+  let effortDotIndex = -1;
+
+  for (let i = sliceStart; i < windowPlain.length; i++) {
+    const plainLine = windowPlain[i];
+    const rawLine = windowRaw[i] || '';
+
+    if (isAgyStatusBarLine(plainLine)) {
+      if (models.length > 0) break;
+      continue;
+    }
+    if (/^\s*[╰└]/.test(plainLine) && models.length > 0) break;
+
+    const cleaned = stripBoxEdges(plainLine);
+    if (!cleaned || isBoxBorderLine(cleaned)) continue;
+    if (/^\/model\b/i.test(cleaned)) continue;
+    if (/^Search:/i.test(cleaned)) continue;
+
+    if (footerRegex.test(cleaned)) {
+      if (/←\/→|left\/right/i.test(cleaned) && /thinking|effort|level/i.test(cleaned)) {
+        if (thinkingOptions.length >= 2) thinkingControlMode = 'arrows';
+      }
+      if (models.length > 0) break;
+      continue;
+    }
+
+    if (/^(?:[▸▶>]\s*)?(?:Planner|Executor)\b/i.test(cleaned)) {
+      continue;
+    }
+
+    // Detect "Effort  ◂  ●━━━◉───○───○  ▸" line
+    if (/^Effort\b/i.test(cleaned) && /[●◉○◂▸]/.test(cleaned)) {
+      inEffortSection = true;
+      const dots = cleaned.match(/[●◉○]/g) || [];
+      effortDotIndex = dots.indexOf('◉');
+      continue;
+    }
+
+    // Parse the effort levels line and optional description line right below "Effort"
+    if (inEffortSection) {
+      const foundLevels = [];
+      let m;
+      levelRegex.lastIndex = 0;
+      while ((m = levelRegex.exec(cleaned)) !== null) {
+        const norm = normalizeThinkingLevel(m[1]);
+        if (!foundLevels.includes(norm)) foundLevels.push(norm);
+      }
+      if (foundLevels.length >= 2 && thinkingOptions.length === 0) {
+        thinkingOptions = foundLevels;
+        thinkingControlMode = 'arrows';
+        if (effortDotIndex >= 0 && effortDotIndex < foundLevels.length) {
+          activeThinkingLevel = foundLevels[effortDotIndex];
+        }
+      } else if (!effortDescription) {
+        effortDescription = cleaned;
+      }
+      continue;
+    }
+
+    // Detect single-line "Thinking: [Low] Medium High" format as fallback
+    if (/^(?:Thinking|Reasoning|Effort)(?:\s+Level)?\s*[:|]/i.test(cleaned)) {
+      const foundLevels = [];
+      let m;
+      levelRegex.lastIndex = 0;
+      while ((m = levelRegex.exec(cleaned)) !== null) {
+        const norm = normalizeThinkingLevel(m[1]);
+        if (!foundLevels.includes(norm)) foundLevels.push(norm);
+      }
+      if (foundLevels.length >= 2) {
+        thinkingOptions = foundLevels;
+        thinkingControlMode = 'arrows';
+      }
+      const bracketMatch = cleaned.match(/[\[<*]\s*(Off|None|Minimal|Low|Med(?:ium)?|High|Max|XHigh)\s*[\]>*]/i);
+      if (bracketMatch) {
+        activeThinkingLevel = normalizeThinkingLevel(bracketMatch[1]);
+      }
+      continue;
+    }
+
+    const cursorMatch = cleaned.match(cursorRegex);
+    const hasCursor = Boolean(cursorMatch);
+    const hasHighlight = hasHighlightAnsi(rawLine);
+    const textWithoutCursor = cursorMatch ? cursorMatch[2].trim() : cleaned;
+
+    // Skip section headers inside model picker (e.g. "GEMINI MODELS", "CLAUDE")
+    if (!hasCursor && !hasHighlight && /^(?:GEMINI|CLAUDE|GPT|OPENAI|ANTHROPIC|GOOGLE)(?:\s+MODELS?)?$/i.test(textWithoutCursor)) {
+      continue;
+    }
+
+    const isCurrent =
+      /[✓✔*]|\(current\)|\[current\]|\(active\)/i.test(textWithoutCursor) ||
+      (statusBarModel.model && textWithoutCursor.toLowerCase().includes(statusBarModel.model.toLowerCase()) &&
+        (!statusBarModel.thinkingLevel || textWithoutCursor.toLowerCase().includes(statusBarModel.thinkingLevel.toLowerCase())));
+
+    const cleanTitle = textWithoutCursor
+      .replace(/^[✓✔●○•*]\s*/, '')
+      .replace(/\s*(?:\(current\)|\[current\]|\(active\))\s*/gi, ' ')
+      .trim();
+
+    // Check for thinking level suffix like "Gemini 4 Neon (Medium)" or "Gemini 4 Neon [High]"
+    let baseName = cleanTitle;
+    let rowThinkingLevel = '';
+    const suffixMatch = cleanTitle.match(/^(.*?)\s*[\(\[]\s*(Off|None|Minimal|Low|Med(?:ium)?|High|Max|XHigh)\s*[\)\]]\s*$/i);
+    if (suffixMatch) {
+      baseName = suffixMatch[1].trim();
+      rowThinkingLevel = normalizeThinkingLevel(suffixMatch[2]);
+    }
+
+    const idx = models.length;
+    const isSelected = hasCursor || hasHighlight;
+    if (isSelected && selectedIndex === -1) {
+      selectedIndex = idx;
+      if (rowThinkingLevel && !activeThinkingLevel) {
+        activeThinkingLevel = rowThinkingLevel;
+      }
+    }
+
+    models.push({
+      index: idx,
+      title: cleanTitle,
+      baseName,
+      thinkingLevel: rowThinkingLevel,
+      isCurrent,
+      selected: isSelected
+    });
+  }
+
+  // Sort thinkingOptions into canonical order if extracted
+  if (thinkingOptions.length > 1) {
+    thinkingOptions.sort(
+      (a, b) => THINKING_LEVEL_ORDER.indexOf(a.toLowerCase()) - THINKING_LEVEL_ORDER.indexOf(b.toLowerCase())
+    );
+  }
+
+  // Check if rows themselves encode multiple thinking levels per base model
+  const baseCounts = new Map();
+  for (const m of models) {
+    if (m.thinkingLevel) {
+      if (!baseCounts.has(m.baseName)) baseCounts.set(m.baseName, new Set());
+      baseCounts.get(m.baseName).add(m.thinkingLevel);
+    }
+  }
+  const hasRowLevels = Array.from(baseCounts.values()).some((set) => set.size > 1);
+  if (hasRowLevels) {
+    thinkingControlMode = 'rows';
+  }
+
+  return {
+    isOpen,
+    models,
+    selectedIndex,
+    thinkingControlMode,
+    thinkingOptions,
+    activeThinkingLevel,
+    effortDescription,
+    currentModel: statusBarModel.model,
+    plain: windowPlain
+      .slice(sliceStart)
+      .filter((l) => !isAgyStatusBarLine(l))
+      .map(stripBoxEdges)
+      .filter(Boolean)
+      .join('\n'),
+    raw
+  };
+}
