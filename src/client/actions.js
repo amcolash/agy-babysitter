@@ -4,6 +4,7 @@ import { openQuotaModal } from './quotaModal.js';
 import { openTasksModal } from './tasksModal.js';
 import { openResumeModal } from './resumeModal.js';
 import { openModelModal } from './modelModal.js';
+import { openConfirmModal } from './confirmModal.js';
 import { showToast } from './toast.js';
 import { isMobileDevice } from './terminal.js';
 
@@ -17,6 +18,7 @@ const btnFabModel = document.getElementById('btn-fab-model');
 const btnFabResume = document.getElementById('btn-fab-resume');
 const btnFabQuota = document.getElementById('btn-fab-quota');
 const btnFabTasks = document.getElementById('btn-fab-tasks');
+const fabNavKeys = document.getElementById('fab-nav-keys');
 const btnFabEsc = document.getElementById('btn-fab-esc');
 const btnFabUp = document.getElementById('btn-fab-up');
 const btnFabDown = document.getElementById('btn-fab-down');
@@ -24,14 +26,47 @@ const btnFabEnter = document.getElementById('btn-fab-enter');
 
 let isFabOpen = false;
 let isFabDisabled = true;
+let commandRefreshTimer = null;
+
+function isDesktopCommandCardMode() {
+  return !isMobileDevice() && window.innerWidth > 768;
+}
+
+function setAllCommandButtonsDisabled(disabled) {
+  [btnFabClear, btnFabCompact, btnFabModel, btnFabResume, btnFabQuota, btnFabTasks].forEach((btn) => {
+    if (btn) btn.disabled = Boolean(disabled);
+  });
+}
 
 export function syncMobileDeviceState() {
   const mobile = isMobileDevice();
   if (typeof document !== 'undefined' && document.body) {
     document.body.classList.toggle('is-mobile-device', mobile);
   }
-  if (fabContainer) {
-    fabContainer.classList.toggle('hidden', !mobile && window.innerWidth > 768);
+  const desktopCard = isDesktopCommandCardMode();
+
+  if (btnFab) {
+    btnFab.classList.toggle('hidden', desktopCard);
+  }
+  if (fabNavKeys) {
+    fabNavKeys.classList.toggle('hidden', desktopCard);
+  }
+  if (fabCommandsSection) {
+    fabCommandsSection.classList.toggle('pb-2', !desktopCard);
+    fabCommandsSection.classList.toggle('border-b', !desktopCard);
+    fabCommandsSection.classList.toggle('border-doom-border', !desktopCard);
+  }
+  if (fabMenu) {
+    fabMenu.classList.toggle('mb-2.5', !desktopCard);
+    if (desktopCard) {
+      fabMenu.classList.toggle('hidden', isFabDisabled);
+    } else {
+      fabMenu.classList.toggle('hidden', !isFabOpen || isFabDisabled);
+    }
+  }
+
+  if (desktopCard && !isFabDisabled) {
+    scheduleFabCommandRefresh(0);
   }
 }
 
@@ -42,10 +77,19 @@ export function isFabDisabledState() {
 export function setFabDisabled(disabled) {
   isFabDisabled = Boolean(disabled);
   if (isFabDisabled) {
-    toggleFabMenu(false);
+    isFabOpen = false;
+    if (commandRefreshTimer) {
+      clearTimeout(commandRefreshTimer);
+      commandRefreshTimer = null;
+    }
+    if (fabMenu) {
+      fabMenu.classList.add('hidden');
+    }
+    setAllCommandButtonsDisabled(true);
     if (btnFab) {
       btnFab.disabled = true;
       btnFab.classList.add('opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+      btnFab.classList.remove('ring-2', 'ring-doom-blue', 'ring-offset-2', 'ring-offset-doom-bg');
     }
     if (fabContainer) {
       fabContainer.classList.add('pointer-events-none');
@@ -58,66 +102,66 @@ export function setFabDisabled(disabled) {
     if (fabContainer) {
       fabContainer.classList.remove('pointer-events-none');
     }
+    syncMobileDeviceState();
+    scheduleFabCommandRefresh(100);
   }
 }
 
-async function refreshFabCommandVisibility() {
+async function refreshFabCommandAvailability() {
+  if (isFabDisabled) {
+    setAllCommandButtonsDisabled(true);
+    return;
+  }
   const session = getCurrentSession();
   if (!session) {
-    if (fabCommandsSection) fabCommandsSection.classList.add('hidden');
-    if (btnFabClear) btnFabClear.classList.add('hidden');
-    if (btnFabCompact) btnFabCompact.classList.add('hidden');
-    if (btnFabModel) btnFabModel.classList.add('hidden');
-    if (btnFabResume) btnFabResume.classList.add('hidden');
-    if (btnFabQuota) btnFabQuota.classList.add('hidden');
-    if (btnFabTasks) btnFabTasks.classList.add('hidden');
+    setAllCommandButtonsDisabled(true);
     return;
   }
 
   try {
     const status = await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/status`);
-    if (!isFabOpen) return;
-    const canShowClear = Boolean(status.inputEmpty);
-    const canShowCompact = Boolean(status.inputEmpty);
-    const canShowModel = Boolean(status.inputEmpty || status.modelOpen);
-    const canShowResume = Boolean(status.inputEmpty || status.resumeOpen);
-    const canShowQuota = Boolean(status.inputEmpty || status.quotaOpen);
-    const canShowTasks = Boolean(status.inputEmpty || status.tasksOpen);
-    const anyCommand = canShowClear || canShowCompact || canShowModel || canShowResume || canShowQuota || canShowTasks;
-    if (fabCommandsSection) fabCommandsSection.classList.toggle('hidden', !anyCommand);
-    if (btnFabClear) btnFabClear.classList.toggle('hidden', !canShowClear);
-    if (btnFabCompact) btnFabCompact.classList.toggle('hidden', !canShowCompact);
-    if (btnFabModel) btnFabModel.classList.toggle('hidden', !canShowModel);
-    if (btnFabResume) btnFabResume.classList.toggle('hidden', !canShowResume);
-    if (btnFabQuota) btnFabQuota.classList.toggle('hidden', !canShowQuota);
-    if (btnFabTasks) btnFabTasks.classList.toggle('hidden', !canShowTasks);
+    if (isFabDisabled) {
+      setAllCommandButtonsDisabled(true);
+      return;
+    }
+    if (!isDesktopCommandCardMode() && !isFabOpen) return;
+
+    const inputEmpty = Boolean(status.inputEmpty);
+    if (btnFabClear) btnFabClear.disabled = !inputEmpty;
+    if (btnFabCompact) btnFabCompact.disabled = !inputEmpty;
+    if (btnFabModel) btnFabModel.disabled = !(inputEmpty || status.modelOpen);
+    if (btnFabResume) btnFabResume.disabled = !(inputEmpty || status.resumeOpen);
+    if (btnFabQuota) btnFabQuota.disabled = !(inputEmpty || status.quotaOpen);
+    if (btnFabTasks) btnFabTasks.disabled = !(inputEmpty || status.tasksOpen);
   } catch (e) {
-    if (fabCommandsSection) fabCommandsSection.classList.add('hidden');
-    if (btnFabClear) btnFabClear.classList.add('hidden');
-    if (btnFabCompact) btnFabCompact.classList.add('hidden');
-    if (btnFabModel) btnFabModel.classList.add('hidden');
-    if (btnFabResume) btnFabResume.classList.add('hidden');
-    if (btnFabQuota) btnFabQuota.classList.add('hidden');
-    if (btnFabTasks) btnFabTasks.classList.add('hidden');
+    setAllCommandButtonsDisabled(true);
   }
 }
 
+export function scheduleFabCommandRefresh(delayMs = 350) {
+  if (isFabDisabled) return;
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+  if (!isDesktopCommandCardMode() && !isFabOpen) return;
+
+  if (commandRefreshTimer) {
+    clearTimeout(commandRefreshTimer);
+  }
+  commandRefreshTimer = setTimeout(() => {
+    commandRefreshTimer = null;
+    refreshFabCommandAvailability();
+  }, Math.max(0, delayMs));
+}
+
 export function toggleFabMenu(forceState = null) {
+  if (isDesktopCommandCardMode()) return;
   if (isFabDisabled && forceState !== false) return;
   isFabOpen = forceState !== null ? forceState : !isFabOpen;
   if (!fabMenu || !btnFab) return;
 
   if (isFabOpen) {
-    if (fabCommandsSection) fabCommandsSection.classList.add('hidden');
-    if (btnFabClear) btnFabClear.classList.add('hidden');
-    if (btnFabCompact) btnFabCompact.classList.add('hidden');
-    if (btnFabModel) btnFabModel.classList.add('hidden');
-    if (btnFabResume) btnFabResume.classList.add('hidden');
-    if (btnFabQuota) btnFabQuota.classList.add('hidden');
-    if (btnFabTasks) btnFabTasks.classList.add('hidden');
     fabMenu.classList.remove('hidden');
     btnFab.classList.add('ring-2', 'ring-doom-blue', 'ring-offset-2', 'ring-offset-doom-bg');
-    refreshFabCommandVisibility();
+    refreshFabCommandAvailability();
   } else {
     fabMenu.classList.add('hidden');
     btnFab.classList.remove('ring-2', 'ring-doom-blue', 'ring-offset-2', 'ring-offset-doom-bg');
@@ -145,48 +189,66 @@ export function initActions() {
     }
   });
 
-  // FAB speed-dial buttons (Clear, Resume, Quota, Tasks, Esc, Up, Down, Enter)
+  // FAB command buttons (Clear, Compact, Model, Resume, Quota, Tasks) and navigation keys (Esc, Up, Down, Enter)
   if (btnFabClear) {
-    btnFabClear.addEventListener('click', async (e) => {
+    btnFabClear.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled) return;
-      toggleFabMenu(false);
+      if (isFabDisabled || btnFabClear.disabled) return;
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       const session = getCurrentSession();
       if (!session) return;
-      try {
-        await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/clear`, {
-          method: 'POST'
-        });
-        showToast('Cleared conversation', 'success');
-      } catch (err) {
-        showToast(`Clear failed: ${err.message}`, 'error');
-      }
+      openConfirmModal({
+        title: 'Clear Conversation?',
+        message: `This will reset the current conversation context in '${session}'.`,
+        confirmLabel: 'Clear',
+        variant: 'danger',
+        onConfirm: async () => {
+          try {
+            await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/clear`, {
+              method: 'POST'
+            });
+            showToast('Cleared conversation', 'success');
+            scheduleFabCommandRefresh(400);
+          } catch (err) {
+            showToast(`Clear failed: ${err.message}`, 'error');
+          }
+        }
+      });
     });
   }
 
   if (btnFabCompact) {
-    btnFabCompact.addEventListener('click', async (e) => {
+    btnFabCompact.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled) return;
-      toggleFabMenu(false);
+      if (isFabDisabled || btnFabCompact.disabled) return;
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       const session = getCurrentSession();
       if (!session) return;
-      try {
-        await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/compact`, {
-          method: 'POST'
-        });
-        showToast('Compacting context...', 'success');
-      } catch (err) {
-        showToast(`Compact failed: ${err.message}`, 'error');
-      }
+      openConfirmModal({
+        title: 'Compact Context?',
+        message: `This will summarize and compact the conversation history in '${session}'.`,
+        confirmLabel: 'Compact',
+        variant: 'info',
+        onConfirm: async () => {
+          try {
+            await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/compact`, {
+              method: 'POST'
+            });
+            showToast('Compacting context...', 'success');
+            scheduleFabCommandRefresh(400);
+          } catch (err) {
+            showToast(`Compact failed: ${err.message}`, 'error');
+          }
+        }
+      });
     });
   }
 
   if (btnFabModel) {
     btnFabModel.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled) return;
-      toggleFabMenu(false);
+      if (isFabDisabled || btnFabModel.disabled) return;
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       openModelModal();
     });
   }
@@ -194,8 +256,8 @@ export function initActions() {
   if (btnFabResume) {
     btnFabResume.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled) return;
-      toggleFabMenu(false);
+      if (isFabDisabled || btnFabResume.disabled) return;
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       openResumeModal();
     });
   }
@@ -203,8 +265,8 @@ export function initActions() {
   if (btnFabQuota) {
     btnFabQuota.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled) return;
-      toggleFabMenu(false);
+      if (isFabDisabled || btnFabQuota.disabled) return;
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       openQuotaModal();
     });
   }
@@ -212,8 +274,8 @@ export function initActions() {
   if (btnFabTasks) {
     btnFabTasks.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled) return;
-      toggleFabMenu(false);
+      if (isFabDisabled || btnFabTasks.disabled) return;
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       openTasksModal();
     });
   }

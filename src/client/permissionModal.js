@@ -4,9 +4,9 @@ import { isMobileDevice } from './terminal.js';
 
 function isFabVisible() {
   if (isMobileDevice()) return true;
-  const fabContainer = document.getElementById('fab-container');
-  if (!fabContainer) return false;
-  return window.getComputedStyle(fabContainer).display !== 'none';
+  const btnFab = document.getElementById('btn-fab');
+  if (!btnFab) return false;
+  return window.getComputedStyle(btnFab).display !== 'none';
 }
 
 const overlay = document.getElementById('permission-modal-overlay');

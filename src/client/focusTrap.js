@@ -4,6 +4,7 @@ const MODAL_OVERLAY_IDS = [
   'tasks-modal-overlay',
   'resume-modal-overlay',
   'model-modal-overlay',
+  'confirm-modal-overlay',
   'input-popup-overlay',
   'modal-overlay',
   'label-modal-overlay',

@@ -2,7 +2,7 @@ import { term, fitAddon, writeTerminal, handleTerminalResize, isMobileDevice, se
 import { onTerminalDataReceived, clearSessionNotification, handleUserInteraction, markTurnStarted, onSessionConnected, onTerminalResized, handleServerSessionNotification, handleServerSessionNotificationsSync } from './notifications.js';
 import { handleServerSessionsChanged, handleServerSessionLabels, handleServerSessionRenamed, loadSessions } from './sessions.js';
 import { handleServerQuota } from './quota.js';
-import { setFabDisabled } from './actions.js';
+import { setFabDisabled, scheduleFabCommandRefresh } from './actions.js';
 import { setInputModalEnabled } from './inputModal.js';
 import { clearAppCacheAndReload } from './settings.js';
 import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState } from './discoveryUI.js';
@@ -480,6 +480,7 @@ export function connectTerminal(sessionName) {
           updateStatus('connected', `Connected (${payload.session})`);
           if (!isMobileDevice()) term.focus();
           setTimeout(handleTerminalResize, 100);
+          scheduleFabCommandRefresh(150);
           return;
         } else if (payload.type === 'session_detached') {
           // Handled gracefully via sessions_changed broadcast
@@ -517,6 +518,7 @@ export function connectTerminal(sessionName) {
 
     writeTerminal(event.data);
     onTerminalDataReceived(event.data);
+    scheduleFabCommandRefresh(350);
   };
 
   socket.onclose = (event) => {
@@ -604,6 +606,7 @@ export function sendInput(data) {
   if (ws && ws.readyState === WebSocket.OPEN && currentSession) {
     markTurnStarted();
     ws.send(JSON.stringify({ type: 'input', data, session: currentSession }));
+    scheduleFabCommandRefresh(350);
   }
 }
 
@@ -618,6 +621,7 @@ export function sendAction(action) {
     handleUserInteraction();
     markTurnStarted();
     ws.send(JSON.stringify({ type: 'action', action, session: currentSession }));
+    scheduleFabCommandRefresh(350);
   }
 }
 

@@ -495,50 +495,28 @@
           id="fab-menu"
           class="hidden mb-2.5 w-56 bg-doom-bg-alt/95 backdrop-blur-md border border-doom-border rounded-xl p-2.5 shadow-2xl shadow-black/75 flex flex-col gap-2 transition-all duration-200 ease-out origin-bottom-right"
         >
-          <!-- Slash Commands (2x2 labeled grid, shown when input box is empty) -->
-          <div id="fab-commands-section" class="hidden grid grid-cols-2 gap-1.5 pb-2 border-b border-doom-border">
+          <!-- Slash Commands (2x3 labeled grid: Context / Config / Inspect) -->
+          <div id="fab-commands-section" class="grid grid-cols-2 gap-1.5 pb-2 border-b border-doom-border">
             <button
-              id="btn-fab-quota"
+              id="btn-fab-compact"
               type="button"
-              title="View Quota (/quota)"
-              aria-label="View Quota"
-              class="hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-green/15 active:bg-doom-green/25 border border-doom-border hover:border-doom-green/60 text-doom-green text-xs font-semibold transition active:scale-95 cursor-pointer"
+              disabled
+              title="Compact Context (/compact)"
+              aria-label="Compact Context"
+              class="fab-cmd-btn flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-cyan/15 active:bg-doom-cyan/25 border border-doom-border hover:border-doom-cyan/60 text-doom-cyan text-xs font-semibold active:scale-95 cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 16v-4m4 4V8m4 8v-6m4 6V5" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
               </svg>
-              <span>Quota</span>
-            </button>
-            <button
-              id="btn-fab-tasks"
-              type="button"
-              title="View Tasks (/tasks)"
-              aria-label="View Tasks"
-              class="hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-yellow/15 active:bg-doom-yellow/25 border border-doom-border hover:border-doom-yellow/60 text-doom-yellow text-xs font-semibold transition active:scale-95 cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
-              <span>Tasks</span>
-            </button>
-            <button
-              id="btn-fab-resume"
-              type="button"
-              title="Resume Session (/resume)"
-              aria-label="Resume Session"
-              class="hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-blue/15 active:bg-doom-blue/25 border border-doom-border hover:border-doom-blue/60 text-doom-blue text-xs font-semibold transition active:scale-95 cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>Resume</span>
+              <span>Compact</span>
             </button>
             <button
               id="btn-fab-clear"
               type="button"
+              disabled
               title="Clear Conversation (/clear)"
               aria-label="Clear Conversation"
-              class="hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-red/15 active:bg-doom-red/25 border border-doom-border hover:border-doom-red/60 text-doom-red text-xs font-semibold transition active:scale-95 cursor-pointer"
+              class="fab-cmd-btn flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-red/15 active:bg-doom-red/25 border border-doom-border hover:border-doom-red/60 text-doom-red text-xs font-semibold active:scale-95 cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -548,9 +526,10 @@
             <button
               id="btn-fab-model"
               type="button"
+              disabled
               title="Select Model (/model)"
               aria-label="Select Model"
-              class="hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-magenta/15 active:bg-doom-magenta/25 border border-doom-border hover:border-doom-magenta/60 text-doom-magenta text-xs font-semibold transition active:scale-95 cursor-pointer"
+              class="fab-cmd-btn flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-magenta/15 active:bg-doom-magenta/25 border border-doom-border hover:border-doom-magenta/60 text-doom-magenta text-xs font-semibold active:scale-95 cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -558,21 +537,48 @@
               <span>Model</span>
             </button>
             <button
-              id="btn-fab-compact"
+              id="btn-fab-resume"
               type="button"
-              title="Compact Context (/compact)"
-              aria-label="Compact Context"
-              class="hidden flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-cyan/15 active:bg-doom-cyan/25 border border-doom-border hover:border-doom-cyan/60 text-doom-cyan text-xs font-semibold transition active:scale-95 cursor-pointer"
+              disabled
+              title="Resume Session (/resume)"
+              aria-label="Resume Session"
+              class="fab-cmd-btn flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-blue/15 active:bg-doom-blue/25 border border-doom-border hover:border-doom-blue/60 text-doom-blue text-xs font-semibold active:scale-95 cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span>Compact</span>
+              <span>Resume</span>
+            </button>
+            <button
+              id="btn-fab-quota"
+              type="button"
+              disabled
+              title="View Quota (/quota)"
+              aria-label="View Quota"
+              class="fab-cmd-btn flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-green/15 active:bg-doom-green/25 border border-doom-border hover:border-doom-green/60 text-doom-green text-xs font-semibold active:scale-95 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 16v-4m4 4V8m4 8v-6m4 6V5" />
+              </svg>
+              <span>Quota</span>
+            </button>
+            <button
+              id="btn-fab-tasks"
+              type="button"
+              disabled
+              title="View Tasks (/tasks)"
+              aria-label="View Tasks"
+              class="fab-cmd-btn flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-yellow/15 active:bg-doom-yellow/25 border border-doom-border hover:border-doom-yellow/60 text-doom-yellow text-xs font-semibold active:scale-95 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+              <span>Tasks</span>
             </button>
           </div>
 
           <!-- Navigation Keys Row -->
-          <div class="grid grid-cols-4 gap-1.5">
+          <div id="fab-nav-keys" class="grid grid-cols-4 gap-1.5">
             <button
               id="btn-fab-esc"
               type="button"
@@ -1088,6 +1094,48 @@
               class="px-4 py-1.5 rounded-md bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs sm:text-sm font-bold transition shadow-md shadow-black/40 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Apply
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Confirm Action Modal (/clear, /compact) -->
+      <div
+        id="confirm-modal-overlay"
+        class="tui-modal-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      >
+        <div
+          class="bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-sm shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+        >
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-doom-border">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="confirm-modal-dot" class="w-2.5 h-2.5 rounded-full bg-doom-red shrink-0"></span>
+              <h3 id="confirm-modal-title" class="font-bold text-doom-fg-light text-sm sm:text-base truncate">Confirm Action</h3>
+            </div>
+            <button
+              type="button"
+              id="btn-close-confirm-modal"
+              class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
+              aria-label="Close confirmation modal"
+            >
+              &times;
+            </button>
+          </div>
+          <p id="confirm-modal-message" class="text-xs sm:text-sm text-doom-fg leading-relaxed"></p>
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-doom-border">
+            <button
+              type="button"
+              id="btn-cancel-confirm-modal"
+              class="px-3.5 py-1.5 rounded-md bg-doom-bg-dark hover:bg-doom-bg text-doom-fg border border-doom-border text-xs sm:text-sm font-medium transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="btn-accept-confirm-modal"
+              class="px-4 py-1.5 rounded-md bg-doom-red hover:bg-doom-red-hover text-doom-bg-dark text-xs sm:text-sm font-bold transition shadow-md shadow-black/40 cursor-pointer"
+            >
+              Confirm
             </button>
           </div>
         </div>

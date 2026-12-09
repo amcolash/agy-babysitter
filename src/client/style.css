@@ -3,48 +3,48 @@
 
 /* Sauce Code Pro Nerd Font Definitions */
 @font-face {
-  font-family: 'SauceCodePro Nerd Font';
-  src: url('/fonts/SauceCodeProNerdFont-Regular.ttf') format('truetype');
+  font-family: "SauceCodePro Nerd Font";
+  src: url("/fonts/SauceCodeProNerdFont-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: block;
 }
 
 @font-face {
-  font-family: 'SauceCodePro Nerd Font';
-  src: url('/fonts/SauceCodeProNerdFont-Medium.ttf') format('truetype');
+  font-family: "SauceCodePro Nerd Font";
+  src: url("/fonts/SauceCodeProNerdFont-Medium.ttf") format("truetype");
   font-weight: 500;
   font-style: normal;
   font-display: block;
 }
 
 @font-face {
-  font-family: 'SauceCodePro Nerd Font';
-  src: url('/fonts/SauceCodeProNerdFont-SemiBold.ttf') format('truetype');
+  font-family: "SauceCodePro Nerd Font";
+  src: url("/fonts/SauceCodeProNerdFont-SemiBold.ttf") format("truetype");
   font-weight: 600;
   font-style: normal;
   font-display: block;
 }
 
 @font-face {
-  font-family: 'SauceCodePro Nerd Font';
-  src: url('/fonts/SauceCodeProNerdFont-Bold.ttf') format('truetype');
+  font-family: "SauceCodePro Nerd Font";
+  src: url("/fonts/SauceCodeProNerdFont-Bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
   font-display: block;
 }
 
 @font-face {
-  font-family: 'SauceCodePro Nerd Font Mono';
-  src: url('/fonts/SauceCodeProNerdFontMono-Regular.ttf') format('truetype');
+  font-family: "SauceCodePro Nerd Font Mono";
+  src: url("/fonts/SauceCodeProNerdFontMono-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: block;
 }
 
 @font-face {
-  font-family: 'SauceCodePro Nerd Font Mono';
-  src: url('/fonts/SauceCodeProNerdFontMono-Bold.ttf') format('truetype');
+  font-family: "SauceCodePro Nerd Font Mono";
+  src: url("/fonts/SauceCodeProNerdFontMono-Bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
   font-display: block;
@@ -52,8 +52,9 @@
 
 /* Doom One Theme Design Tokens */
 @theme {
-  --font-sans: 'SauceCodePro Nerd Font', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'SauceCodePro Nerd Font Mono', 'SauceCodePro Nerd Font', monospace;
+  --font-sans: "SauceCodePro Nerd Font", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    "SauceCodePro Nerd Font Mono", "SauceCodePro Nerd Font", monospace;
 
   --color-doom-bg: #282c34;
   --color-doom-bg-alt: #21242b;
@@ -62,21 +63,21 @@
   --color-doom-surface: #21242b;
   --color-doom-card: #23272e;
   --color-doom-border: #3f444a;
-  --color-doom-border-light: #5B6268;
+  --color-doom-border-light: #5b6268;
   --color-doom-fg: #bbc2cf;
-  --color-doom-fg-light: #DFDFDF;
-  --color-doom-fg-dark: #5B6268;
+  --color-doom-fg-light: #dfdfdf;
+  --color-doom-fg-dark: #5b6268;
   --color-doom-blue: #51afef;
-  --color-doom-blue-hover: #46D9FF;
+  --color-doom-blue-hover: #46d9ff;
   --color-doom-blue-muted: #2257a0;
   --color-doom-green: #98be65;
   --color-doom-green-hover: #99bb66;
   --color-doom-red: #ff6c6b;
   --color-doom-red-hover: #ff6655;
-  --color-doom-yellow: #ECBE7B;
+  --color-doom-yellow: #ecbe7b;
   --color-doom-orange: #da8548;
   --color-doom-magenta: #c678dd;
-  --color-doom-cyan: #46D9FF;
+  --color-doom-cyan: #46d9ff;
   --color-doom-violet: #a9a1e1;
 }
 
@@ -118,7 +119,8 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   height: 100dvh;
   width: 100%;
@@ -152,11 +154,32 @@ html, body {
   }
 }
 
-/* Hide FAB on non-mobile desktop devices (fine mouse pointer with hover and > 768px width) */
+/* Desktop: hide circular FAB trigger and mobile nav keys; keep command card docked bottom-right */
 @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
   body:not(.is-mobile-device) #fab-container {
+    bottom: 8rem;
+    right: 2rem;
+  }
+  body:not(.is-mobile-device) #btn-fab,
+  body:not(.is-mobile-device) #fab-nav-keys {
     display: none !important;
   }
+}
+
+.fab-cmd-btn {
+  transition:
+    opacity 260ms ease,
+    filter 260ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
+    transform 150ms ease;
+}
+
+.fab-cmd-btn:disabled {
+  opacity: 0.5;
+  filter: brightness(0.8) saturate(0.45);
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 #btn-fab:disabled {
@@ -195,7 +218,9 @@ html, body {
 
 .dot.connected {
   background-color: var(--color-doom-green);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--color-doom-green) 80%, transparent), 0 0 2px var(--color-doom-green);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--color-doom-green) 80%, transparent),
+    0 0 2px var(--color-doom-green);
 }
 
 .dot.disconnected {
@@ -211,13 +236,23 @@ html, body {
 
 .dot.paused {
   background-color: var(--color-doom-blue);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--color-doom-blue) 60%, transparent);
+  box-shadow: 0 0 8px
+    color-mix(in srgb, var(--color-doom-blue) 60%, transparent);
 }
 
 @keyframes pulse-dot {
-  0% { opacity: 0.3; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.1); }
-  100% { opacity: 0.3; transform: scale(0.9); }
+  0% {
+    opacity: 0.3;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0.3;
+    transform: scale(0.9);
+  }
 }
 
 /* Terminal container & xterm styling */
@@ -257,7 +292,8 @@ html, body {
 
 /* Reliable cursor blinking animations matching Doom One theme */
 @keyframes agy-cursor-blink-bar {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 2px 0 0 var(--color-doom-blue) inset;
   }
   50% {
@@ -266,7 +302,8 @@ html, body {
 }
 
 @keyframes agy-cursor-blink-block {
-  0%, 100% {
+  0%,
+  100% {
     background-color: var(--color-doom-blue);
     color: var(--color-doom-bg-dark);
   }
@@ -277,7 +314,8 @@ html, body {
 }
 
 @keyframes agy-cursor-blink-underline {
-  0%, 100% {
+  0%,
+  100% {
     border-bottom: 1px solid var(--color-doom-blue);
   }
   50% {
@@ -302,7 +340,9 @@ html, body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 #drawer-backdrop.open {
@@ -316,7 +356,10 @@ html, body {
   translate: none;
   visibility: hidden;
   pointer-events: none;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s, box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0.3s,
+    box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
 }
 
@@ -339,7 +382,9 @@ html, body {
 .input-popup-overlay,
 .permission-modal-overlay,
 .tui-modal-overlay {
-  transition: opacity 0.2s ease, visibility 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease;
 }
 
 .modal-overlay.hidden,
@@ -409,9 +454,13 @@ html, body {
   border-radius: 9999px;
   background: var(--color-doom-magenta);
   border: 2px solid var(--color-doom-bg-dark);
-  box-shadow: 0 0 0 1px var(--color-doom-magenta), 0 2px 6px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 0 0 1px var(--color-doom-magenta),
+    0 2px 6px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    background-color 0.12s ease;
 }
 
 .doom-range-slider::-webkit-slider-thumb:hover,
@@ -433,7 +482,9 @@ html, body {
   border-radius: 9999px;
   background: var(--color-doom-magenta);
   border: 2px solid var(--color-doom-bg-dark);
-  box-shadow: 0 0 0 1px var(--color-doom-magenta), 0 2px 6px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 0 0 1px var(--color-doom-magenta),
+    0 2px 6px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
 
@@ -445,8 +496,11 @@ html, body {
   font-size: 0.84rem;
   color: var(--color-doom-fg);
   cursor: pointer;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-doom-fg) 6%, transparent);
-  transition: background-color 0.12s, color 0.12s;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--color-doom-fg) 6%, transparent);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
   border-left: 3px solid transparent;
 }
 
@@ -479,7 +533,8 @@ html, body {
   font-weight: bold;
 }
 
-.picker-empty, .picker-loading {
+.picker-empty,
+.picker-loading {
   padding: 16px;
   font-size: 0.82rem;
   color: var(--color-doom-fg-dark);
@@ -494,4 +549,3 @@ html, body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-

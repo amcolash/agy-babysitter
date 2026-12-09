@@ -325,7 +325,7 @@ export function initTerminal(onInput, onResize) {
   }
 
   const UI_OVERLAY_SELECTOR =
-    'button, select, input, textarea, a, #fab-container, #btn-open-drawer, #empty-session-state, #server-disconnected-state, #input-popup-overlay, #permission-modal-overlay, #quota-modal-overlay, #tasks-modal-overlay, #resume-modal-overlay, #model-modal-overlay, #modal-overlay, #label-modal-overlay, #rename-modal-overlay, #settings-modal-overlay, #scan-modal-overlay';
+    'button, select, input, textarea, a, #fab-container, #btn-open-drawer, #empty-session-state, #server-disconnected-state, #input-popup-overlay, #permission-modal-overlay, #quota-modal-overlay, #tasks-modal-overlay, #resume-modal-overlay, #model-modal-overlay, #confirm-modal-overlay, #modal-overlay, #label-modal-overlay, #rename-modal-overlay, #settings-modal-overlay, #scan-modal-overlay';
 
   terminalContainer.addEventListener(
     "touchstart",
