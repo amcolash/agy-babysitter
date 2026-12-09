@@ -1766,6 +1766,50 @@
       </div>
     </div>
 
+    <!-- Auth Password Prompt Overlay -->
+    <div
+      id="auth-login-overlay"
+      class="hidden fixed inset-0 z-50 bg-doom-bg-dark/95 backdrop-blur-md flex items-center justify-center p-4 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-login-title"
+    >
+      <div class="w-full max-w-sm bg-doom-bg-alt border border-doom-border rounded-2xl shadow-2xl shadow-black/70 p-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-doom-bg-dark border border-doom-border flex items-center justify-center text-doom-blue shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div>
+            <h2 id="auth-login-title" class="text-sm font-bold text-doom-fg-light">Authentication Required</h2>
+            <p class="text-[11px] text-doom-fg-dark">Enter your agy-babysitter password to continue.</p>
+          </div>
+        </div>
+
+        <form id="auth-login-form" class="space-y-3">
+          <div>
+            <label for="auth-password-input" class="sr-only">Password</label>
+            <input
+              id="auth-password-input"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Password"
+              class="w-full px-3 py-2.5 rounded-lg bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:outline-none text-sm text-doom-fg-light placeholder-doom-fg-dark font-mono"
+            />
+          </div>
+          <div id="auth-login-error" class="hidden text-xs text-doom-red font-medium"></div>
+          <button
+            id="auth-login-submit"
+            type="submit"
+            class="w-full py-2.5 px-4 rounded-lg bg-doom-blue hover:bg-doom-blue-hover active:bg-doom-blue-muted text-doom-bg-dark text-xs font-bold transition shadow-md shadow-black/40 cursor-pointer disabled:opacity-60"
+          >
+            Unlock
+          </button>
+        </form>
+      </div>
+    </div>
+
     <script type="module" src="/src/client/app.js"></script>
   </body>
 </html>

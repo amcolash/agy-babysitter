@@ -1,5 +1,6 @@
 import { showDisconnectedOverlay, isServerUpdatingState, startPollingServerOnline, updateStatus } from './socket.js';
 import { apiUrl, isUsingCustomServer } from './serverTarget.js';
+import { authFetch, clearAuthToken, promptForAuth } from './auth.js';
 
 /**
  * Robust JSON fetch wrapper that gracefully handles network errors, offline states,
@@ -9,14 +10,10 @@ import { apiUrl, isUsingCustomServer } from './serverTarget.js';
  * @returns {Promise<any>}
  */
 export async function safeFetchJson(url, options = {}) {
-  const { silent = false, ...fetchInit } = options;
+  const { silent = false, _retriedAuth = false, ...fetchInit } = options;
   const targetUrl = apiUrl(url);
   try {
-    const fetchOptions = {
-      credentials: 'include',
-      ...fetchInit,
-    };
-    const res = await fetch(targetUrl, fetchOptions);
+    const res = await authFetch(targetUrl, fetchInit);
 
     // If redirected to an auth login page (e.g. Cloudflare Access, SSO, or proxy login)
     if (res.redirected && (
@@ -34,8 +31,14 @@ export async function safeFetchJson(url, options = {}) {
       throw new Error('Auth redirect detected');
     }
 
-    // Handle 401 Unauthorized or 403 Forbidden from auth proxies (e.g. expired Cloudflare Access cookie)
+    // Handle 401 Unauthorized or 403 Forbidden (app auth vs proxy/Cloudflare Access)
     if (res.status === 401 || res.status === 403) {
+      const errBody = await res.clone().json().catch(() => null);
+      if (res.status === 401 && errBody?.authRequired && !_retriedAuth) {
+        clearAuthToken();
+        await promptForAuth();
+        return safeFetchJson(url, { ...options, _retriedAuth: true });
+      }
       console.warn(`[Auth] Received HTTP ${res.status} on ${targetUrl}, showing auth/fallback options without wiping PWA cache.`);
       showDisconnectedOverlay(
         'Authentication Required',

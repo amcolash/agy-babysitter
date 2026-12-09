@@ -12,12 +12,17 @@ import quotaRouter from './routes/quota.js';
 import discoveryRouter from './routes/discovery.js';
 import pushRouter from './routes/push.js';
 import tuiRouter from './routes/tui.js';
+import authRouter from './routes/auth.js';
+import { requireAuthMiddleware, isAuthEnabled, syncPasswordHash } from './auth.js';
 import { setupWebSocketServer, setupAssetWatcher, broadcastServerRestart } from './websocket.js';
 import { stopAllWakelocks } from './wakelock.js';
 import { initSessionMonitor, stopSessionMonitor } from './sessionMonitor.js';
 
 // Clean up any stale or duplicate wakelocks from previous runs
 stopAllWakelocks();
+
+// Revoke all persisted auth tokens if AUTH_PASSWORD has changed since last run
+syncPasswordHash();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,7 +57,7 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] || 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] || 'Content-Type, Authorization, X-Auth-Token');
   }
   // Allow Chrome Private Network Access (PNA) preflights from local/tunnel clients
   if (req.headers['access-control-request-private-network']) {
@@ -72,7 +77,13 @@ if (fs.existsSync(publicDir) && publicDir !== clientDir) {
   app.use(express.static(publicDir));
 }
 
-// API Routes
+// Auth Routes (unauthenticated)
+app.use('/api', authRouter);
+
+// Require authentication for all remaining API endpoints
+app.use('/api', requireAuthMiddleware);
+
+// Protected API Routes
 app.use('/api', directoriesRouter);
 app.use('/api', sessionsRouter);
 app.use('/api', hooksRouter);
@@ -117,6 +128,7 @@ server.listen(config.PORT, config.HOST, () => {
   console.log(`agy babysitter running at http://${config.HOST}:${config.PORT}`);
   console.log(`Default session: ${config.DEFAULT_SESSION}, default directory: ${config.DEFAULT_CWD}`);
   console.log(`Allowed directories: ${config.ALLOWED_DIRECTORIES.map(formatDisplayPath).join(', ')}`);
+  console.log(`Authentication: ${isAuthEnabled() ? 'enabled' : 'disabled (set AUTH_PASSWORD in .env to enable)'}`);
 });
 
 // Graceful shutdown notification

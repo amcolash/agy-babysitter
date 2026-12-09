@@ -15,6 +15,7 @@ import { initNotifications } from './notifications.js';
 import { initSettings } from './settings.js';
 import { initQuota } from './quota.js';
 import { initDiscoveryUI } from './discoveryUI.js';
+import { ensureAuthenticated } from './auth.js';
 
 import { registerSW } from 'virtual:pwa-register';
 
@@ -43,6 +44,7 @@ if (import.meta.env.PROD) {
 // Boot application data & initial session connection
 (async function boot() {
   try {
+    await ensureAuthenticated();
     await initInfo();
     await initQuota();
     await loadSessions();

@@ -4,6 +4,8 @@
  * when the remote cloud tunnel is unreachable.
  */
 
+import { getAuthHeaders } from './auth.js';
+
 const STORAGE_KEY_KNOWN_SERVERS = 'agy_known_local_servers';
 const STORAGE_KEY_CUSTOM_SUBNET = 'agy_custom_subnet';
 
@@ -100,6 +102,8 @@ export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
     const res = await fetch(`${baseUrl}/api/discovery`, {
       method: 'GET',
       mode: 'cors',
+      credentials: 'include',
+      headers: getAuthHeaders(),
       cache: 'no-store',
       signal: controller.signal
     });

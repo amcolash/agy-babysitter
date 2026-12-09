@@ -1,4 +1,5 @@
 import { writeTerminal, term, isMobileDevice } from "./terminal.js";
+import { authFetch } from "./auth.js";
 import {
   connectTerminal,
   disconnectTerminal,
@@ -106,16 +107,14 @@ export async function setSessionLabel(sessionName, label) {
   // Persist to server via REST API
   try {
     if (trimmed) {
-      await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}/label`), {
+      await authFetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}/label`), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label: trimmed }),
-        credentials: "include",
       });
     } else {
-      await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}/label`), {
+      await authFetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}/label`), {
         method: "DELETE",
-        credentials: "include",
       });
     }
   } catch (err) {
@@ -332,9 +331,8 @@ export async function closeOtherSessions(keepSessionName) {
     let failed = 0;
     for (const session of others) {
       try {
-        const res = await fetch(apiUrl(`/api/sessions/${encodeURIComponent(session.name)}`), {
+        const res = await authFetch(apiUrl(`/api/sessions/${encodeURIComponent(session.name)}`), {
           method: "DELETE",
-          credentials: "include",
         });
         const data = await res.json();
         if (!data.success) {
@@ -617,9 +615,8 @@ export async function terminateSession(sessionName) {
   if (!confirmed) return false;
 
   try {
-    const res = await fetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}`), {
+    const res = await authFetch(apiUrl(`/api/sessions/${encodeURIComponent(sessionName)}`), {
       method: "DELETE",
-      credentials: "include",
     });
     const data = await res.json();
 

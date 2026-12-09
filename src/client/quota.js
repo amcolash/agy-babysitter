@@ -1,4 +1,5 @@
 import { apiUrl } from './serverTarget.js';
+import { authFetch } from './auth.js';
 
 let currentQuota = null;
 
@@ -154,7 +155,7 @@ function tickQuotaTimes() {
 
 export async function initQuota() {
   try {
-    const res = await fetch(apiUrl('/api/quota'), { credentials: 'include' });
+    const res = await authFetch(apiUrl('/api/quota'));
     if (res.ok) {
       const data = await res.json();
       if (data.quota) {

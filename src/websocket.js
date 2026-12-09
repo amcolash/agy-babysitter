@@ -13,6 +13,7 @@ import {
   setLastActiveClient
 } from './sessionMonitor.js';
 import { getSessionLabels, setSessionLabel } from './sessionLabels.js';
+import { isRequestAuthenticated, getAuthBlockStatus, recordAuthFailure } from './auth.js';
 
 const SERVER_BOOT_TIME = Date.now();
 
@@ -22,7 +23,27 @@ const SERVER_BOOT_TIME = Date.now();
  * @returns {WebSocketServer}
  */
 export function setupWebSocketServer(server) {
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    verifyClient: (info, cb) => {
+      const blockStatus = getAuthBlockStatus(info.req);
+      if (blockStatus.blocked) {
+        cb(false, 429, 'Too Many Requests', { 'Retry-After': String(blockStatus.retryAfterSeconds) });
+        return;
+      }
+      if (isRequestAuthenticated(info.req)) {
+        cb(true);
+      } else {
+        const failInfo = recordAuthFailure(info.req);
+        if (failInfo.blocked) {
+          cb(false, 429, 'Too Many Requests', { 'Retry-After': String(failInfo.retryAfterSeconds) });
+        } else {
+          cb(false, 401, 'Unauthorized');
+        }
+      }
+    }
+  });
 
   // Periodic heartbeat interval to keep intermediate proxies (Cloudflare, Nginx, Caddy, mobile NAT) alive
   const HEARTBEAT_INTERVAL_MS = 25000;

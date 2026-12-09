@@ -140,6 +140,7 @@ export const DEFAULT_CWD = resolveTilde(process.env.DEFAULT_CWD || ALLOWED_DIREC
 export const WAKELOCK_TIMEOUT_MINUTES = parseInt(process.env.WAKELOCK_TIMEOUT_MINUTES, 10) || 20;
 export const WAKELOCK_WHAT = process.env.WAKELOCK_WHAT || 'idle';
 export const WAKELOCK_ENABLED = process.env.WAKELOCK_ENABLED !== 'false';
+export const AUTH_PASSWORD = process.env.AUTH_PASSWORD || '';
 
 export default {
   PORT,
@@ -150,5 +151,6 @@ export default {
   DEFAULT_CWD,
   WAKELOCK_TIMEOUT_MINUTES,
   WAKELOCK_WHAT,
-  WAKELOCK_ENABLED
+  WAKELOCK_ENABLED,
+  AUTH_PASSWORD
 };

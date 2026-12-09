@@ -2,6 +2,28 @@
 
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+function getStoredAuthToken() {
+  try {
+    const configDir = process.env.XDG_CONFIG_HOME
+      ? path.join(process.env.XDG_CONFIG_HOME, 'agy-babysitter')
+      : path.join(os.homedir(), '.config', 'agy-babysitter');
+    const tokensFile = path.join(configDir, 'auth-tokens.json');
+    if (!fs.existsSync(tokensFile)) return null;
+    const raw = fs.readFileSync(tokensFile, 'utf-8');
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.tokens) ? parsed.tokens : []);
+    const now = Date.now();
+    const valid = list.find(
+      (entry) => entry && typeof entry.token === 'string' && entry.token.length > 0 && entry.expiresAt > now
+    );
+    return valid ? valid.token : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 let input = '';
 process.stdin.setEncoding('utf-8');
@@ -86,16 +108,22 @@ process.stdin.on('end', () => {
     toolCall: payload.toolCall ? payload.toolCall.name : null
   });
 
+  const headers = {
+    'Content-Type': 'application/json',
+    'Content-Length': Buffer.byteLength(postData)
+  };
+  const authToken = getStoredAuthToken();
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
   const req = http.request({
     hostname: '127.0.0.1',
     port: 8080,
     path: '/api/hook/notify',
     method: 'POST',
     timeout: 200,
-    headers: {
-      'Content-Type': 'application/json',
-      'Content-Length': Buffer.byteLength(postData)
-    }
+    headers
   }, (res) => {
     // Consume response to free socket
     res.resume();

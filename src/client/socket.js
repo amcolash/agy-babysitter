@@ -7,6 +7,7 @@ import { setInputModalEnabled } from './inputModal.js';
 import { clearAppCacheAndReload } from './settings.js';
 import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState } from './discoveryUI.js';
 import { apiUrl, wsUrl as buildWsUrl, isUsingCustomServer, setActiveServerUrl } from './serverTarget.js';
+import { authFetch, getAuthToken, clearAuthToken, promptForAuth } from './auth.js';
 
 // Full-screen Disconnected / Updating State Overlay
 const disconnectedOverlay = document.getElementById('server-disconnected-state');
@@ -231,7 +232,7 @@ async function checkAuthOrServerStatus() {
   if (isProbingAuth) return;
   isProbingAuth = true;
   try {
-    const res = await fetch(apiUrl('/api/sessions'), { cache: 'no-store', credentials: 'include' });
+    const res = await authFetch(apiUrl('/api/sessions'), { cache: 'no-store' });
     const contentType = res.headers.get('content-type') || '';
     if (res.redirected && (
       res.url.includes('cloudflareaccess.com') ||
@@ -249,6 +250,14 @@ async function checkAuthOrServerStatus() {
       return;
     }
     if (res.status === 401 || res.status === 403) {
+      const errBody = await res.clone().json().catch(() => null);
+      if (res.status === 401 && errBody?.authRequired) {
+        clearAuthToken();
+        clearReconnectTimer();
+        await promptForAuth();
+        connectTerminal(currentSession);
+        return;
+      }
       console.warn(`[Auth] HTTP ${res.status} received during reconnection. Preserving PWA cache.`);
       showDisconnectedOverlay(
         'Authentication Required',
@@ -280,7 +289,7 @@ export function startPollingServerOnline() {
 
   const checkOnline = async () => {
     try {
-      const res = await fetch(apiUrl('/api/sessions'), { cache: 'no-store', credentials: 'include' });
+      const res = await authFetch(apiUrl('/api/sessions'), { cache: 'no-store' });
       // If redirected to an auth login page (e.g. Cloudflare Access), show auth option without wiping cache
       if (res.redirected && (
         res.url.includes('cloudflareaccess.com') ||
@@ -297,6 +306,13 @@ export function startPollingServerOnline() {
         return;
       }
       if (res.status === 401 || res.status === 403) {
+        const errBody = await res.clone().json().catch(() => null);
+        if (res.status === 401 && errBody?.authRequired) {
+          clearAuthToken();
+          await promptForAuth();
+          window.location.reload();
+          return;
+        }
         console.warn(`[Recovery] Auth required (${res.status}), preserving PWA cache.`);
         showDisconnectedOverlay(
           'Authentication Required',
@@ -422,7 +438,18 @@ export function connectTerminal(sessionName) {
     } catch (e) {}
   }
 
-  const query = sessionName ? `?session=${encodeURIComponent(sessionName)}&cols=${cols}&rows=${rows}` : '';
+  const params = new URLSearchParams();
+  if (sessionName) {
+    params.set('session', sessionName);
+    params.set('cols', String(cols));
+    params.set('rows', String(rows));
+  }
+  const authToken = getAuthToken();
+  if (authToken) {
+    params.set('token', authToken);
+  }
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : '';
   const targetWsUrl = buildWsUrl(`/ws${query}`);
 
   const socket = new WebSocket(targetWsUrl);
