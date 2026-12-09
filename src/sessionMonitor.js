@@ -609,7 +609,7 @@ export function broadcastSessionNotification(session, state, prompt = null) {
     }
   });
 
-  if (lastActiveClient.pushEndpoint && (state === 'input' || state === 'settled')) {
+  if ((lastActiveClient.pushEndpoint || !anyClientVisible) && (state === 'input' || state === 'settled')) {
     const body = state === 'input' ? 'Session awaiting input' : 'Turn completed';
     sendPushNotification(
       {
@@ -619,7 +619,7 @@ export function broadcastSessionNotification(session, state, prompt = null) {
         state,
         tag: `agy-${session}`
       },
-      { targetEndpoint: lastActiveClient.pushEndpoint }
+      { targetEndpoint: lastActiveClient.pushEndpoint || null }
     ).catch(() => {});
   }
 }
