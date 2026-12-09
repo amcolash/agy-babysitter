@@ -490,15 +490,26 @@
 
       <!-- Floating Action Button (FAB) Speed Dial (All Mobile & Tablet Devices) -->
       <div id="fab-container" class="fixed bottom-8 right-8 z-40 flex flex-col items-center pointer-events-none">
-        <!-- Speed dial sub-buttons: Input, ESC, Up, Down, Enter (opened above keyboard FAB) -->
+        <!-- Speed dial sub-buttons: Quota, Tasks, ESC, Up, Down, Enter (opened above keyboard FAB) -->
         <div id="fab-menu" class="hidden flex flex-col items-center gap-2.5 mb-2.5 transition-all duration-200 ease-out origin-bottom">
           <button
-            id="btn-fab-input"
-            title="Open Text Input Area (autocorrect friendly)"
-            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-blue hover:bg-doom-blue/20 text-doom-blue flex items-center justify-center font-bold text-base shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+            id="btn-fab-quota"
+            title="View Quota (/quota)"
+            aria-label="View Quota"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-green hover:bg-doom-green/20 text-doom-green flex items-center justify-center font-bold text-xs shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 16v-4m4 4V8m4 8v-6m4 6V5" />
+            </svg>
+          </button>
+          <button
+            id="btn-fab-tasks"
+            title="View Tasks (/tasks)"
+            aria-label="View Tasks"
+            class="w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-yellow hover:bg-doom-yellow/20 text-doom-yellow flex items-center justify-center font-bold text-xs shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
             </svg>
           </button>
           <button
@@ -699,6 +710,134 @@
         </div>
       </div>
 
+      <!-- Quota Modal (/quota) -->
+      <div
+        id="quota-modal-overlay"
+        class="tui-modal-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      >
+        <div
+          class="bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl max-h-[88vh] shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+        >
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-doom-border">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-green shadow-sm shadow-doom-green shrink-0"></span>
+              <div class="flex flex-col min-w-0">
+                <h3 class="font-bold text-doom-fg-light text-sm sm:text-base leading-snug">Quota Usage</h3>
+                <span id="quota-modal-session" class="text-[11px] font-mono text-doom-fg-dark truncate"></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="btn-toggle-quota-raw"
+                class="text-[11px] font-mono text-doom-fg-dark hover:text-doom-fg-light px-2 py-1 rounded hover:bg-doom-bg border border-transparent hover:border-doom-border transition cursor-pointer"
+                title="Toggle raw terminal output"
+              >
+                Raw
+              </button>
+              <button
+                type="button"
+                id="btn-refresh-quota-modal"
+                class="text-doom-fg-dark hover:text-doom-blue p-1.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Refresh quota"
+                title="Refresh"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="btn-close-quota-modal"
+                class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Close quota modal"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
+            <div id="quota-modal-loading" class="hidden py-6 text-center text-xs text-doom-fg-dark flex items-center justify-center gap-2">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-doom-green border-t-transparent animate-spin"></span>
+              <span>Reading /quota from session...</span>
+            </div>
+            <div id="quota-modal-status" class="hidden py-4 text-center text-xs text-doom-fg-dark"></div>
+            <div id="quota-modal-list" class="flex flex-col gap-2"></div>
+            <pre
+              id="quota-modal-raw"
+              class="hidden bg-doom-bg-dark border border-doom-border rounded-lg p-3 font-mono text-[11px] sm:text-xs text-doom-fg-light whitespace-pre overflow-x-auto overflow-y-auto max-h-72 leading-relaxed"
+            ></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tasks Modal (/tasks) -->
+      <div
+        id="tasks-modal-overlay"
+        class="tui-modal-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      >
+        <div
+          class="bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl max-h-[88vh] shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+        >
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-doom-border">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-yellow shadow-sm shadow-doom-yellow shrink-0"></span>
+              <div class="flex flex-col min-w-0">
+                <h3 class="font-bold text-doom-fg-light text-sm sm:text-base leading-snug">Tasks</h3>
+                <span id="tasks-modal-session" class="text-[11px] font-mono text-doom-fg-dark truncate"></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="btn-toggle-tasks-raw"
+                class="text-[11px] font-mono text-doom-fg-dark hover:text-doom-fg-light px-2 py-1 rounded hover:bg-doom-bg border border-transparent hover:border-doom-border transition cursor-pointer"
+                title="Toggle raw terminal output"
+              >
+                Raw
+              </button>
+              <button
+                type="button"
+                id="btn-refresh-tasks-modal"
+                class="text-doom-fg-dark hover:text-doom-blue p-1.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Refresh tasks"
+                title="Refresh"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="btn-close-tasks-modal"
+                class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Close tasks modal"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
+            <div id="tasks-modal-loading" class="hidden py-6 text-center text-xs text-doom-fg-dark flex items-center justify-center gap-2">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-doom-yellow border-t-transparent animate-spin"></span>
+              <span>Reading /tasks from session...</span>
+            </div>
+            <div id="tasks-modal-status" class="hidden py-4 text-center text-xs text-doom-fg-dark"></div>
+            <div id="tasks-modal-list" class="flex flex-col gap-2"></div>
+            <pre
+              id="tasks-modal-raw"
+              class="hidden bg-doom-bg-dark border border-doom-border rounded-lg p-3 font-mono text-[11px] sm:text-xs text-doom-fg-light whitespace-pre overflow-x-auto overflow-y-auto max-h-72 leading-relaxed"
+            ></pre>
+          </div>
+        </div>
+      </div>
+
       <!-- Create Session Modal -->
       <div
         id="modal-overlay"
@@ -722,7 +861,7 @@
             </button>
           </div>
 
-          <form id="create-session-form" class="flex-1 overflow-y-auto pr-1 space-y-3.5">
+          <form id="create-session-form" autocomplete="off" class="flex-1 overflow-y-auto pr-1 space-y-3.5">
             <!-- Recent Folders Quick Pick -->
             <div id="recent-sessions-container" class="hidden flex flex-col gap-1.5 pb-2.5 border-b border-doom-border">
               <div class="flex items-center justify-between">
@@ -771,6 +910,10 @@
                     type="text"
                     id="picker-search-input"
                     placeholder="Search projects..."
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
                     class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded px-2.5 py-1.5 text-xs outline-none transition"
                   />
                 </div>
