@@ -154,15 +154,23 @@ body {
   }
 }
 
-/* Desktop: hide circular FAB trigger and mobile nav keys; keep command card docked bottom-right */
+/* Desktop: hide circular FAB trigger and mobile nav keys; keep command card docked top-right */
 @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
   body:not(.is-mobile-device) #fab-container {
-    bottom: 8rem;
-    right: 2rem;
+    top: 4.25rem;
+    right: 1.5rem;
   }
   body:not(.is-mobile-device) #btn-fab,
   body:not(.is-mobile-device) #fab-nav-keys {
     display: none !important;
+  }
+  body:not(.is-mobile-device) #fab-menu.fab-menu-disabled {
+    opacity: 0.35;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body:not(.is-mobile-device) #fab-menu.fab-menu-disabled:hover {
+    opacity: 0.55;
   }
 }
 

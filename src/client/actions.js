@@ -28,14 +28,32 @@ let isFabOpen = false;
 let isFabDisabled = true;
 let commandRefreshTimer = null;
 
+const fabCommandButtons = [
+  btnFabClear,
+  btnFabCompact,
+  btnFabModel,
+  btnFabResume,
+  btnFabQuota,
+  btnFabTasks
+].filter(Boolean);
+
 function isDesktopCommandCardMode() {
   return !isMobileDevice() && window.innerWidth > 768;
 }
 
+function syncFabMenuDisabledClass() {
+  if (!fabMenu) return;
+  const allDisabled =
+    isFabDisabled ||
+    (fabCommandButtons.length > 0 && fabCommandButtons.every((btn) => btn.disabled));
+  fabMenu.classList.toggle('fab-menu-disabled', allDisabled);
+}
+
 function setAllCommandButtonsDisabled(disabled) {
-  [btnFabClear, btnFabCompact, btnFabModel, btnFabResume, btnFabQuota, btnFabTasks].forEach((btn) => {
-    if (btn) btn.disabled = Boolean(disabled);
+  fabCommandButtons.forEach((btn) => {
+    btn.disabled = Boolean(disabled);
   });
+  syncFabMenuDisabledClass();
 }
 
 export function syncMobileDeviceState() {
@@ -119,7 +137,7 @@ async function refreshFabCommandAvailability() {
   }
 
   try {
-    const status = await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/status`);
+    const status = await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/status`, { silent: true });
     if (isFabDisabled) {
       setAllCommandButtonsDisabled(true);
       return;
@@ -133,6 +151,7 @@ async function refreshFabCommandAvailability() {
     if (btnFabResume) btnFabResume.disabled = !(inputEmpty || status.resumeOpen);
     if (btnFabQuota) btnFabQuota.disabled = !(inputEmpty || status.quotaOpen);
     if (btnFabTasks) btnFabTasks.disabled = !(inputEmpty || status.tasksOpen);
+    syncFabMenuDisabledClass();
   } catch (e) {
     setAllCommandButtonsDisabled(true);
   }
@@ -169,6 +188,7 @@ export function toggleFabMenu(forceState = null) {
 }
 
 export function initActions() {
+  syncFabMenuDisabledClass();
   syncMobileDeviceState();
   window.addEventListener('resize', syncMobileDeviceState);
   window.addEventListener('orientationchange', syncMobileDeviceState);
