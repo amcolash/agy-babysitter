@@ -587,10 +587,10 @@
         class="input-popup-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
       >
         <div
-          class="input-popup bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl md:max-w-2xl max-h-full shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+          class="input-popup bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl md:max-w-2xl h-full sm:h-auto max-h-[85dvh] shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
         >
           <!-- Header -->
-          <div class="flex items-center justify-between pb-2 border-b border-doom-border">
+          <div class="flex items-center justify-between pb-2 border-b border-doom-border shrink-0">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-doom-blue shadow-sm shadow-doom-blue"></span>
               <h3 class="font-bold text-doom-fg-light text-sm md:text-base">Terminal Input</h3>
@@ -616,12 +616,11 @@
           </div>
 
           <!-- Textarea Input Area -->
-          <div class="flex flex-col gap-1.5">
+          <div class="flex-1 min-h-0 flex flex-col gap-1.5">
             <textarea
               id="terminal-input-textarea"
-              rows="3"
               placeholder="Type terminal input, prompt, or command..."
-              class="w-full bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded-lg p-3 text-sm outline-none transition font-mono resize-none leading-relaxed"
+              class="w-full flex-1 min-h-[25dvh] sm:min-h-[30dvh] bg-doom-bg-dark border border-doom-border focus:border-doom-blue focus:ring-1 focus:ring-doom-blue text-doom-fg-light rounded-lg p-3 text-sm outline-none transition font-mono resize-none leading-relaxed"
               autocorrect="on"
               autocapitalize="sentences"
               spellcheck="true"
@@ -631,7 +630,7 @@
           </div>
 
           <!-- Actions & Send Options -->
-          <div class="flex items-center justify-end pt-2 border-t border-doom-border gap-2">
+          <div class="flex items-center justify-end pt-2 border-t border-doom-border gap-2 shrink-0">
             <button
               type="button"
               id="btn-cancel-input-popup"
