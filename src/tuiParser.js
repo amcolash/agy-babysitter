@@ -52,6 +52,40 @@ function isAgyStatusBarLine(line) {
 }
 
 /**
+ * Checks whether extracted input box text is just UI placeholder/hint text rather than user input.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isInputPlaceholderOrTip(text) {
+  if (!text) return true;
+  const t = text.trim();
+  if (!t) return true;
+
+  if (/^[>›❯▶»]$/.test(t)) return true;
+
+  // agy mode tips: "Accept-edits mode: ...", "Plan mode: ...", "Bypass mode: ...", "Auto mode: ...", "Default mode: ..."
+  if (/^(accept-edits|plan|bypass|auto|default)\s+mode\b/i.test(t)) {
+    return true;
+  }
+
+  // Common UI tips, keybinding hints, and help text in prompt placeholders
+  if (/\(shift\+tab/i.test(t)) {
+    return true;
+  }
+  if (/file edits (auto-approved|require approval)/i.test(t)) {
+    return true;
+  }
+  if (/^(type (a|your) (prompt|message)|ask anything|press enter to|enter a command|shift\+enter for)/i.test(t)) {
+    return true;
+  }
+  if (/^(\/ to search skills|\? for help|\/ for commands|esc to dismiss|\(tab to (auto-)?complete\))/i.test(t)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Detects whether the agy input box at the bottom of the pane is currently empty.
  * Looks for the input area bounded by horizontal rule dividers (────).
  * @param {string} plain
@@ -96,7 +130,11 @@ export function isInputBoxEmpty(plain) {
     }
 
     if (boxLines.length === 0) return true;
-    if (boxLines.length === 1 && /^[>›❯]$/.test(boxLines[0])) return true;
+    const strippedLines = boxLines
+      .map((l, idx) => (idx === 0 ? l.replace(/^[>›❯▶»]\s*/, '') : l).trim())
+      .filter(Boolean);
+    if (strippedLines.length === 0) return true;
+    if (isInputPlaceholderOrTip(strippedLines.join(' '))) return true;
     return false;
   }
 

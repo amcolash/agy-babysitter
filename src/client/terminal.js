@@ -11,7 +11,7 @@ import { openModal, closeModal } from "./modal.js";
 import { closeInputModal } from "./inputModal.js";
 import { closeSettingsModal } from "./settings.js";
 import { closeScanModal } from "./discoveryUI.js";
-import { toggleFabMenu } from "./actions.js";
+import { toggleFabMenu, isFabMenuOpen } from "./actions.js";
 
 const terminalContainer = document.getElementById("terminal-container");
 const terminalEl = document.getElementById("terminal");
@@ -654,8 +654,7 @@ export function initTerminal(onInput, onResize) {
           return;
         }
 
-        const fabMenu = document.getElementById('fab-menu');
-        if (fabMenu && !fabMenu.classList.contains('hidden')) {
+        if (isFabMenuOpen()) {
           toggleFabMenu(false);
           if (!isMobileDevice() && term) term.focus();
           e.preventDefault();
@@ -715,6 +714,11 @@ export function initTerminal(onInput, onResize) {
           if (!isMobileDevice() && term) term.focus();
           e.preventDefault();
           e.stopPropagation();
+          return;
+        }
+
+        const authOverlay = document.getElementById('auth-login-overlay');
+        if (authOverlay && !authOverlay.classList.contains('hidden')) {
           return;
         }
 

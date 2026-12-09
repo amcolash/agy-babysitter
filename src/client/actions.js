@@ -92,6 +92,10 @@ export function isFabDisabledState() {
   return isFabDisabled;
 }
 
+export function isFabMenuOpen() {
+  return !isDesktopCommandCardMode() && isFabOpen;
+}
+
 export function setFabDisabled(disabled) {
   isFabDisabled = Boolean(disabled);
   if (isFabDisabled) {
