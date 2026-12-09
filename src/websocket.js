@@ -59,6 +59,16 @@ export function setupWebSocketServer(server) {
     let currentAttachedSession = null;
     let isClosed = false;
 
+    function safePtyWrite(data) {
+      if (!ptyProcess || isClosed) return false;
+      try {
+        ptyProcess.write(data);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function cleanupPty() {
       if (ptyProcess) {
         const proc = ptyProcess;
@@ -112,6 +122,11 @@ export function setupWebSocketServer(server) {
         ptyProcess = proc;
         currentAttachedSession = sessionName;
         ws.sessionName = sessionName;
+
+        // Guard against async EBADF/EIO socket errors if the pty closes mid-write
+        if (proc._socket && typeof proc._socket.on === 'function') {
+          proc._socket.on('error', () => {});
+        }
 
         proc.onData((data) => {
           if (!isClosed && ws.readyState === WebSocket.OPEN) {
@@ -230,9 +245,7 @@ export function setupWebSocketServer(server) {
                 return;
               }
             }
-            if (ptyProcess) {
-              ptyProcess.write(payload.data);
-            }
+            safePtyWrite(payload.data);
             return;
           } else if (payload.type === 'action') {
             const activeSes = payload.session || currentAttachedSession || ws.sessionName;
@@ -243,24 +256,20 @@ export function setupWebSocketServer(server) {
               if (activeSes && sendTmuxKeys(activeSes, 'Escape')) {
                 return;
               }
-              if (ptyProcess) {
-                ptyProcess.write('\x1b');
-              }
+              safePtyWrite('\x1b');
               return;
             }
             if (payload.action === 'interrupt') {
               if (activeSes && sendTmuxKeys(activeSes, 'C-c')) {
                 return;
               }
-              if (ptyProcess) {
-                ptyProcess.write('\x03');
-              }
+              safePtyWrite('\x03');
               return;
             }
             if (ptyProcess) {
-              if (payload.action === 'approve') ptyProcess.write('y\n');
-              else if (payload.action === 'deny') ptyProcess.write('n\n');
-              else if (payload.action === 'enter') ptyProcess.write('\r');
+              if (payload.action === 'approve') safePtyWrite('y\n');
+              else if (payload.action === 'deny') safePtyWrite('n\n');
+              else if (payload.action === 'enter') safePtyWrite('\r');
             }
             return;
           } else if (payload.type === 'permission_response') {
@@ -270,7 +279,7 @@ export function setupWebSocketServer(server) {
             }
             const writeTarget = (str) => {
               if (ptyProcess && (!activeSes || activeSes === currentAttachedSession)) {
-                ptyProcess.write(str);
+                safePtyWrite(str);
               } else if (activeSes) {
                 if (str === '\r') {
                   sendTmuxKeys(activeSes, 'Enter');
@@ -317,9 +326,7 @@ export function setupWebSocketServer(server) {
         }
       }
 
-      if (ptyProcess) {
-        ptyProcess.write(raw);
-      }
+      safePtyWrite(raw);
     });
 
     const cleanup = () => {

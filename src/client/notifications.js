@@ -627,13 +627,13 @@ export function onTerminalDataReceived(data) {
   const current = getCurrentSession();
   if (!current) return;
 
+  const s = sessionStates.get(current);
+  if (!s || s.notified !== 'input') return;
+
   // If incoming stream contains braille spinner characters (e.g. ⣻ ⠋ ⠙ etc.),
   // the agent is actively thinking: clear any stale 'input' notification
   if (/[\u2800-\u28FF]/.test(data)) {
-    const s = sessionStates.get(current);
-    if (s && s.notified === 'input') {
-      clearSessionNotification(current);
-    }
+    clearSessionNotification(current);
   }
 }
 

@@ -9,11 +9,12 @@ import { apiUrl, isUsingCustomServer } from './serverTarget.js';
  * @returns {Promise<any>}
  */
 export async function safeFetchJson(url, options = {}) {
+  const { silent = false, ...fetchInit } = options;
   const targetUrl = apiUrl(url);
   try {
     const fetchOptions = {
       credentials: 'include',
-      ...options,
+      ...fetchInit,
     };
     const res = await fetch(targetUrl, fetchOptions);
 
@@ -78,11 +79,16 @@ export async function safeFetchJson(url, options = {}) {
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `HTTP error ${res.status}`);
+      const httpErr = new Error(errData.error || `HTTP error ${res.status}`);
+      httpErr.isHttpError = true;
+      throw httpErr;
     }
 
     return await res.json();
   } catch (err) {
+    if (err?.isHttpError || silent) {
+      throw err;
+    }
     if (!navigator.onLine) {
       updateStatus('disconnected', 'Network offline');
       showDisconnectedOverlay('Network Offline', 'Your device appears to be offline. Reconnecting once connection is restored...');

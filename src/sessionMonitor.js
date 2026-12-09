@@ -3,7 +3,7 @@ import { exec } from 'child_process';
 import { WebSocket } from 'ws';
 import { sendPushNotification } from './pushManager.js';
 import { touchWakelock } from './wakelock.js';
-import { listSessions } from './tmuxManager.js';
+import { listSessions, listSessionsAsync } from './tmuxManager.js';
 import { AUGMENTED_PATH } from './config.js';
 import { pruneSessionLabels, getSessionLabels, onSessionLabelsChange } from './sessionLabels.js';
 import { isQuotaOverlayOpen, isTasksOverlayOpen, isResumeOverlayOpen, isModelOverlayOpen } from './tuiParser.js';
@@ -484,12 +484,16 @@ export function broadcastSessionLabels(labels = null) {
  * Lifts prompt dismissal tracking so future prompts will notify.
  * @param {string} sessionName
  */
+let isCheckingSessions = false;
+
 /**
  * Checks if tmux session list changed and inspects active sessions for permission prompts
  */
 export async function checkSessionChanges() {
+  if (isCheckingSessions) return;
+  isCheckingSessions = true;
   try {
-    const currentSessions = listSessions();
+    const currentSessions = await listSessionsAsync();
     const signature = getSessionsSignature(currentSessions);
     if (signature !== lastSessionsHash) {
       broadcastSessionsList(currentSessions);
@@ -547,6 +551,9 @@ export async function checkSessionChanges() {
       }
     }));
   } catch (e) {}
+  finally {
+    isCheckingSessions = false;
+  }
 }
 
 /**

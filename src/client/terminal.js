@@ -1,6 +1,7 @@
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { WebglAddon } from "@xterm/addon-webgl";
 import { openInputModal } from "./inputModal.js";
 import { showToast } from "./toast.js";
 import { onTerminalResized, markTurnStarted } from "./notifications.js";
@@ -154,6 +155,28 @@ term.loadAddon(fitAddon);
 export const webLinksAddon = new WebLinksAddon();
 term.loadAddon(webLinksAddon);
 
+let webglAddon = null;
+
+function enableWebglRenderer() {
+  if (webglAddon) return;
+  try {
+    const addon = new WebglAddon();
+    addon.onContextLoss(() => {
+      try {
+        addon.dispose();
+      } catch (e) {}
+      if (webglAddon === addon) {
+        webglAddon = null;
+      }
+    });
+    term.loadAddon(addon);
+    webglAddon = addon;
+  } catch (e) {
+    // Fallback gracefully to default DOM renderer
+    webglAddon = null;
+  }
+}
+
 // Register parser handlers to ensure cursorBlink is never disabled by terminal escape sequences (such as DEC private mode 12 or DECSCUSR steady cursors)
 term.parser.registerCsiHandler({ prefix: '?', final: 'l' }, (params) => {
   const has12 = params.some((p) => p === 12 || (Array.isArray(p) && p[0] === 12));
@@ -242,6 +265,7 @@ export function setTerminalInputEnabled(enabled) {
 export function initTerminal(onInput, onResize) {
   onResizeCallback = onResize;
   term.open(terminalEl);
+  enableWebglRenderer();
   fitAddon.fit();
   configureHelperTextarea();
   setTerminalInputEnabled(false);
@@ -471,6 +495,11 @@ export function initTerminal(onInput, onResize) {
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
       setTimeout(() => {
+        if (webglAddon) {
+          try {
+            webglAddon.clearTextureAtlas();
+          } catch (e) {}
+        }
         handleTerminalResize();
         if (term.rows) {
           term.refresh(0, term.rows - 1);

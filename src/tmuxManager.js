@@ -1,4 +1,4 @@
-import { execSync, spawn } from 'child_process';
+import { exec, execSync, spawn } from 'child_process';
 import pty from 'node-pty';
 import path from 'path';
 import fs from 'fs';
@@ -11,6 +11,32 @@ export function sanitizeSessionName(name) {
   return name.trim().replace(/[^a-zA-Z0-9_\-\.]+/g, '-').replace(/^-+|-+$/g, '') || 'session';
 }
 
+function parseSessionsOutput(output) {
+  const list = output
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [name, cwd, attached, createdAt] = line.split('\t');
+      return {
+        name,
+        cwd: cwd || config.DEFAULT_CWD,
+        attached: parseInt(attached, 10) || 0,
+        createdAt: (parseInt(createdAt, 10) || 0) * 1000,
+        label: getSessionLabel(name) || ''
+      };
+    });
+
+  // Populate recent sessions cache with any untracked active sessions
+  for (const s of list) {
+    if (s.name && s.cwd) {
+      addRecentSession({ name: s.name, cwd: s.cwd }, null, null, false);
+    }
+  }
+
+  return list;
+}
+
 /**
  * List all active tmux sessions
  * @returns {Array<{ name: string, cwd: string, attached: number, createdAt: number }>}
@@ -21,32 +47,29 @@ export function listSessions() {
       'tmux list-sessions -F "#{session_name}\t#{session_path}\t#{session_attached}\t#{session_created}" 2>/dev/null',
       { encoding: 'utf-8', env: { ...process.env, PATH: AUGMENTED_PATH } }
     );
-    const list = output
-      .trim()
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => {
-        const [name, cwd, attached, createdAt] = line.split('\t');
-        return {
-          name,
-          cwd: cwd || config.DEFAULT_CWD,
-          attached: parseInt(attached, 10) || 0,
-          createdAt: (parseInt(createdAt, 10) || 0) * 1000,
-          label: getSessionLabel(name) || ''
-        };
-      });
-
-    // Populate recent sessions cache with any untracked active sessions
-    for (const s of list) {
-      if (s.name && s.cwd) {
-        addRecentSession({ name: s.name, cwd: s.cwd }, null, null, false);
-      }
-    }
-
-    return list;
+    return parseSessionsOutput(output);
   } catch (e) {
     return [];
   }
+}
+
+/**
+ * List all active tmux sessions asynchronously without blocking the event loop
+ * @returns {Promise<Array<{ name: string, cwd: string, attached: number, createdAt: number }>>}
+ */
+export function listSessionsAsync() {
+  return new Promise((resolve) => {
+    exec(
+      'tmux list-sessions -F "#{session_name}\t#{session_path}\t#{session_attached}\t#{session_created}" 2>/dev/null',
+      { encoding: 'utf-8', timeout: 2500, env: { ...process.env, PATH: AUGMENTED_PATH } },
+      (err, stdout) => {
+        if (err || !stdout) {
+          return resolve([]);
+        }
+        resolve(parseSessionsOutput(stdout));
+      }
+    );
+  });
 }
 
 /**
@@ -271,6 +294,10 @@ export function attachPtySession({ sessionName, cols = 100, rows = 30 }) {
       AGY_SESSION_NAME: name
     }
   });
+
+  if (process.platform === 'linux' && ptyProcess.pid) {
+    exec(`chrt -a -o -p 0 ${ptyProcess.pid} 2>/dev/null || true`, () => {});
+  }
 
   return ptyProcess;
 }

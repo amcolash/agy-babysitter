@@ -3,6 +3,7 @@ import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { exec } from 'child_process';
 import config from './config.js';
 import directoriesRouter, { formatDisplayPath } from './routes/directories.js';
 import sessionsRouter from './routes/sessions.js';
@@ -100,6 +101,17 @@ app.get('{*path}', (req, res, next) => {
 const wss = setupWebSocketServer(server);
 setupAssetWatcher(wss, clientDir);
 initSessionMonitor(wss);
+
+// Ensure this Node process isn't starved in SCHED_IDLE by daemons like ananicy-cpp (node.rules -> BG_CPUIO)
+function ensureNormalSchedulingPolicy() {
+  if (process.platform !== 'linux') return;
+  const reset = () => {
+    exec(`chrt -a -o -p 0 ${process.pid} 2>/dev/null || true`, () => {});
+  };
+  reset();
+  setTimeout(reset, 2000);
+}
+ensureNormalSchedulingPolicy();
 
 server.listen(config.PORT, config.HOST, () => {
   console.log(`agy babysitter running at http://${config.HOST}:${config.PORT}`);

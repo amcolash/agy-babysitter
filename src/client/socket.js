@@ -454,7 +454,7 @@ export function connectTerminal(sessionName) {
   socket.onmessage = (event) => {
     if (ws !== socket) return;
 
-    if (typeof event.data === 'string' && event.data.startsWith('{')) {
+    if (typeof event.data === 'string' && event.data.startsWith('{"type":')) {
       try {
         const payload = JSON.parse(event.data);
         if (payload.type === 'server_version' && payload.bootTime) {
