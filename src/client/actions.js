@@ -2,11 +2,15 @@ import { sendAction, sendInput, getCurrentSession } from './socket.js';
 import { safeFetchJson } from './api.js';
 import { openQuotaModal } from './quotaModal.js';
 import { openTasksModal } from './tasksModal.js';
+import { openResumeModal } from './resumeModal.js';
+import { showToast } from './toast.js';
 import { isMobileDevice } from './terminal.js';
 
 const fabContainer = document.getElementById('fab-container');
 const btnFab = document.getElementById('btn-fab');
 const fabMenu = document.getElementById('fab-menu');
+const btnFabClear = document.getElementById('btn-fab-clear');
+const btnFabResume = document.getElementById('btn-fab-resume');
 const btnFabQuota = document.getElementById('btn-fab-quota');
 const btnFabTasks = document.getElementById('btn-fab-tasks');
 const btnFabEsc = document.getElementById('btn-fab-esc');
@@ -56,6 +60,8 @@ export function setFabDisabled(disabled) {
 async function refreshFabCommandVisibility() {
   const session = getCurrentSession();
   if (!session) {
+    if (btnFabClear) btnFabClear.classList.add('hidden');
+    if (btnFabResume) btnFabResume.classList.add('hidden');
     if (btnFabQuota) btnFabQuota.classList.add('hidden');
     if (btnFabTasks) btnFabTasks.classList.add('hidden');
     return;
@@ -64,11 +70,17 @@ async function refreshFabCommandVisibility() {
   try {
     const status = await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/status`);
     if (!isFabOpen) return;
+    const canShowClear = Boolean(status.inputEmpty);
+    const canShowResume = Boolean(status.inputEmpty || status.resumeOpen);
     const canShowQuota = Boolean(status.inputEmpty || status.quotaOpen);
     const canShowTasks = Boolean(status.inputEmpty || status.tasksOpen);
+    if (btnFabClear) btnFabClear.classList.toggle('hidden', !canShowClear);
+    if (btnFabResume) btnFabResume.classList.toggle('hidden', !canShowResume);
     if (btnFabQuota) btnFabQuota.classList.toggle('hidden', !canShowQuota);
     if (btnFabTasks) btnFabTasks.classList.toggle('hidden', !canShowTasks);
   } catch (e) {
+    if (btnFabClear) btnFabClear.classList.add('hidden');
+    if (btnFabResume) btnFabResume.classList.add('hidden');
     if (btnFabQuota) btnFabQuota.classList.add('hidden');
     if (btnFabTasks) btnFabTasks.classList.add('hidden');
   }
@@ -80,6 +92,8 @@ export function toggleFabMenu(forceState = null) {
   if (!fabMenu || !btnFab) return;
 
   if (isFabOpen) {
+    if (btnFabClear) btnFabClear.classList.add('hidden');
+    if (btnFabResume) btnFabResume.classList.add('hidden');
     if (btnFabQuota) btnFabQuota.classList.add('hidden');
     if (btnFabTasks) btnFabTasks.classList.add('hidden');
     fabMenu.classList.remove('hidden');
@@ -112,7 +126,34 @@ export function initActions() {
     }
   });
 
-  // FAB speed-dial buttons (Quota, Tasks, Esc, Up, Down, Enter)
+  // FAB speed-dial buttons (Clear, Resume, Quota, Tasks, Esc, Up, Down, Enter)
+  if (btnFabClear) {
+    btnFabClear.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (isFabDisabled) return;
+      toggleFabMenu(false);
+      const session = getCurrentSession();
+      if (!session) return;
+      try {
+        await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/clear`, {
+          method: 'POST'
+        });
+        showToast('Cleared conversation', 'success');
+      } catch (err) {
+        showToast(`Clear failed: ${err.message}`, 'error');
+      }
+    });
+  }
+
+  if (btnFabResume) {
+    btnFabResume.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isFabDisabled) return;
+      toggleFabMenu(false);
+      openResumeModal();
+    });
+  }
+
   if (btnFabQuota) {
     btnFabQuota.addEventListener('click', (e) => {
       e.stopPropagation();

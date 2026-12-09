@@ -450,3 +450,183 @@ export function parseTasksPane(captured) {
     raw
   };
 }
+
+/**
+ * Extracts the current workspace directory name from agy's bottom status bar:
+ * e.g. "Context: 14% │ Daily Left ●●●●●●● 127.96% │ agy-babysitter (main*) │ Gemini 4"
+ * @param {string} plain
+ * @returns {string}
+ */
+export function extractStatusBarWorkspace(plain) {
+  if (!plain) return '';
+  const lines = plain.split('\n').slice(-10);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (/Context:\s*\d+%.*Daily Left/i.test(line)) {
+      const parts = line.split('│').map((p) => p.trim());
+      if (parts.length >= 3 && parts[2]) {
+        // Strip optional git branch suffix like " (main*)"
+        return parts[2].replace(/\s*\([^)]*\)\s*$/, '').trim();
+      }
+    }
+  }
+  return '';
+}
+
+/**
+ * Detects whether the pane currently displays an agy /resume overlay.
+ * @param {string} plain
+ * @returns {boolean}
+ */
+export function isResumeOverlayOpen(plain) {
+  if (!plain) return false;
+  if (hasActivePromptAtBottom(plain)) return false;
+  const tail = getActiveTailLines(plain, 35).join('\n');
+  const hasFooterHint = /(?:Keyboard:\s*enter\s+Select|esc\s+Go\s+back|\[\d+-\d+\s+of\s+\d+\s+items\])/i.test(tail);
+  const hasResumeHeader = /(?:^|\n)\s*[╭┌│]?\s*(?:Resume\s+Session|Resume\s+Conversation|Select\s+(?:a\s+)?Session|Recent\s+Sessions|Conversations|Resume)\b/i.test(tail);
+  const hasResumeHint = /(?:↑\/↓|Enter\s+(?:to\s+)?(?:resume|select|open)|Esc\s+(?:to\s+)?(?:close|dismiss|cancel|back)|Press\s+Esc|No\s+(?:saved|previous|recent|resumable)?\s*(?:sessions|conversations))/i.test(tail);
+  return hasFooterHint || (hasResumeHeader && hasResumeHint);
+}
+
+/**
+ * Parses /resume overlay content from captured pane output, tracking selection index and pagination.
+ * @param {{ raw: string, plain: string, rawLines: string[], plainLines: string[] }} captured
+ */
+export function parseResumePane(captured) {
+  const { raw, plain, rawLines, plainLines } = captured;
+  const isOpen = isResumeOverlayOpen(plain);
+
+  const startOffset = Math.max(0, plainLines.length - 65);
+  const windowPlain = plainLines.slice(startOffset);
+  const windowRaw = rawLines.slice(startOffset);
+
+  // Locate the bottom footer of the /resume list (e.g. "[1-10 of 410 items]", "Keyboard: enter Select", "esc Go back")
+  let footerIdx = windowPlain.length;
+  let pageInfo = null;
+  for (let i = windowPlain.length - 1; i >= 0; i--) {
+    const cleaned = stripBoxEdges(windowPlain[i]);
+    const pageMatch = cleaned.match(/\[(\d+)\s*[-–—]\s*(\d+)\s+of\s+(\d+)(?:\s+items?)?\]/i);
+    if (pageMatch) {
+      pageInfo = {
+        start: parseInt(pageMatch[1], 10),
+        end: parseInt(pageMatch[2], 10),
+        total: parseInt(pageMatch[3], 10)
+      };
+      footerIdx = Math.min(footerIdx, i);
+      continue;
+    }
+    if (/^(?:Keyboard:\s*enter\s+Select|esc\s+Go\s+back)/i.test(cleaned)) {
+      footerIdx = Math.min(footerIdx, i);
+    }
+  }
+
+  // Walk upward from footerIdx collecting only contiguous /resume rows:
+  // e.g. "Smooth Chase Camera Accelerat…      drag-race     781 steps        1d ago"
+  const isResumeRow = (cleaned) => {
+    if (!cleaned) return false;
+    const cols = cleaned.replace(/^[>›❯▶»]\s*/, '').split(/\s{2,}/).map((c) => c.trim()).filter(Boolean);
+    if (cols.length < 2) return false;
+    return /\b\d+\s+steps?\b/i.test(cleaned) || /\b(?:\d+\s*[smhdw]\s*ago|just now|yesterday)\b/i.test(cleaned);
+  };
+
+  let sliceStart = footerIdx;
+  let seenRow = false;
+  for (let i = footerIdx - 1; i >= Math.max(0, footerIdx - 35); i--) {
+    const cleaned = stripBoxEdges(windowPlain[i]);
+    if (!cleaned) {
+      if (seenRow) break;
+      continue;
+    }
+    if (isResumeRow(cleaned)) {
+      seenRow = true;
+      sliceStart = i;
+    } else if (seenRow) {
+      break;
+    } else if (/^no\s+(?:saved|previous|recent|resumable)?\s*(?:sessions|conversations)/i.test(cleaned)) {
+      sliceStart = i;
+      break;
+    }
+  }
+
+  const sessions = [];
+  let selectedIndex = -1;
+  let emptyMessage = '';
+
+  const cursorRegex = /^([>›❯▶»])\s*(.+)$/;
+
+  for (let i = sliceStart; i < footerIdx; i++) {
+    const plainLine = windowPlain[i];
+    const rawLine = windowRaw[i] || '';
+
+    if (isAgyStatusBarLine(plainLine)) continue;
+    const cleaned = stripBoxEdges(plainLine);
+    if (!cleaned || isBoxBorderLine(cleaned)) continue;
+    if (/^\/resume\b/i.test(cleaned)) continue;
+    if (/^(?:Search|Filter)[:\s]/i.test(cleaned)) continue;
+
+    if (/^no\s+(?:saved|previous|recent|resumable)?\s*(?:sessions|conversations)/i.test(cleaned)) {
+      emptyMessage = cleaned;
+      continue;
+    }
+
+    const cursorMatch = cleaned.match(cursorRegex);
+    const hasCursor = Boolean(cursorMatch);
+    const hasHighlight = hasHighlightAnsi(rawLine);
+    const textWithoutCursor = cursorMatch ? cursorMatch[2].trim() : cleaned;
+
+    // Parse multi-column row: "Title…      workspace     781 steps        1d ago"
+    const cols = textWithoutCursor.split(/\s{2,}/).map((c) => c.trim()).filter(Boolean);
+    const title = cols[0] || textWithoutCursor;
+    let workspace = '';
+    let steps = '';
+    let timestamp = '';
+
+    for (let c = 1; c < cols.length; c++) {
+      const col = cols[c];
+      if (/^\d+\s+steps?$/i.test(col)) {
+        steps = col;
+      } else if (/\b(?:\d+\s*[smhdw]\s*ago|just now|yesterday|\d{1,2}:\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2})\b/i.test(col)) {
+        timestamp = col;
+      } else if (!workspace) {
+        workspace = col;
+      }
+    }
+
+    const idx = sessions.length;
+    const isSelected = hasCursor || hasHighlight;
+    if (isSelected && selectedIndex === -1) {
+      selectedIndex = idx;
+    }
+
+    const isCurrent =
+      /(?:\(current\)|\[current\]|\bcurrent\s+session\b|\(active\))/i.test(textWithoutCursor) ||
+      cols.some((c) => /^(?:current|\*)$/i.test(c));
+
+    sessions.push({
+      index: idx,
+      title,
+      workspace,
+      cwd: workspace,
+      steps,
+      timestamp,
+      selected: isSelected,
+      isCurrent,
+      details: []
+    });
+  }
+
+  return {
+    isOpen,
+    sessions,
+    selectedIndex,
+    pageInfo,
+    emptyMessage,
+    plain: windowPlain
+      .slice(sliceStart)
+      .filter((l) => !isAgyStatusBarLine(l))
+      .map(stripBoxEdges)
+      .filter(Boolean)
+      .join('\n'),
+    raw
+  };
+}

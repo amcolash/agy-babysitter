@@ -1,5 +1,15 @@
 import express from 'express';
-import { hasSession, sendTmuxKeys } from '../tmuxManager.js';
+import path from 'path';
+import { execSync } from 'child_process';
+import { AUGMENTED_PATH } from '../config.js';
+import {
+  hasSession,
+  sendTmuxKeys,
+  renameSession,
+  getUniqueSessionName,
+  sanitizeSessionName
+} from '../tmuxManager.js';
+import { broadcastSessionsList, broadcastSessionRenamed, renameSessionTracking } from '../sessionMonitor.js';
 import {
   captureSessionPane,
   isInputBoxEmpty,
@@ -7,20 +17,39 @@ import {
   hasActivePromptAtBottom,
   isQuotaOverlayOpen,
   isTasksOverlayOpen,
+  isResumeOverlayOpen,
   parseQuotaPane,
-  parseTasksPane
+  parseTasksPane,
+  parseResumePane,
+  extractStatusBarWorkspace
 } from '../tuiParser.js';
 
 const router = express.Router();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function normalizeKind(rawKind) {
+  if (rawKind === 'tasks') return 'tasks';
+  if (rawKind === 'resume') return 'resume';
+  return 'quota';
+}
+
 function isOverlayOpen(kind, plain) {
-  return kind === 'quota' ? isQuotaOverlayOpen(plain) : isTasksOverlayOpen(plain);
+  if (kind === 'tasks') return isTasksOverlayOpen(plain);
+  if (kind === 'resume') return isResumeOverlayOpen(plain);
+  return isQuotaOverlayOpen(plain);
 }
 
 function parseOverlay(kind, captured) {
-  return kind === 'quota' ? parseQuotaPane(captured) : parseTasksPane(captured);
+  if (kind === 'tasks') return parseTasksPane(captured);
+  if (kind === 'resume') return parseResumePane(captured);
+  return parseQuotaPane(captured);
+}
+
+function getCommandForKind(kind) {
+  if (kind === 'tasks') return '/tasks';
+  if (kind === 'resume') return '/resume';
+  return '/quota';
 }
 
 /**
@@ -36,7 +65,8 @@ router.get('/sessions/:name/tui/status', async (req, res) => {
     return res.json({
       inputEmpty: isInputBoxEmpty(captured.plain),
       quotaOpen: isQuotaOverlayOpen(captured.plain),
-      tasksOpen: isTasksOverlayOpen(captured.plain)
+      tasksOpen: isTasksOverlayOpen(captured.plain),
+      resumeOpen: isResumeOverlayOpen(captured.plain)
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -49,7 +79,7 @@ router.get('/sessions/:name/tui/status', async (req, res) => {
  */
 router.post('/sessions/:name/tui/open', async (req, res) => {
   const sessionName = req.params.name;
-  const kind = req.body?.kind === 'tasks' ? 'tasks' : 'quota';
+  const kind = normalizeKind(req.body?.kind);
 
   if (!hasSession(sessionName)) {
     return res.status(404).json({ error: `Session '${sessionName}' not found` });
@@ -65,19 +95,23 @@ router.post('/sessions/:name/tui/open', async (req, res) => {
         });
       }
 
-      const cmd = kind === 'tasks' ? '/tasks' : '/quota';
+      const cmd = getCommandForKind(kind);
       console.log(`[TUI] Sending '${cmd}' to session '${sessionName}'`);
       sendTmuxKeys(sessionName, `-l ${JSON.stringify(cmd)}`);
       await sleep(75);
       sendTmuxKeys(sessionName, 'Enter');
 
       let sentSecondEnter = false;
-      // Poll every 70ms up to ~2.1s for the TUI overlay to appear
-      for (let i = 0; i < 30; i++) {
+      // Poll every 70ms up to ~3.5s for the TUI overlay (and resume list items) to appear
+      for (let i = 0; i < 50; i++) {
         await sleep(70);
         captured = await captureSessionPane(sessionName);
         if (isOverlayOpen(kind, captured.plain)) {
-          break;
+          if (kind !== 'resume') break;
+          const resumeParsed = parseResumePane(captured);
+          if (resumeParsed.sessions.length > 0 || resumeParsed.emptyMessage) {
+            break;
+          }
         }
         // If first Enter only accepted slash-command autocomplete, submit with a second Enter
         if (!sentSecondEnter && i >= 5 && hasCommandInInput(captured.plain, cmd)) {
@@ -89,7 +123,13 @@ router.post('/sessions/:name/tui/open', async (req, res) => {
     }
 
     const parsed = parseOverlay(kind, captured);
-    console.log(`[TUI] open '${kind}' on '${sessionName}': isOpen=${parsed.isOpen}`);
+    if (kind === 'resume') {
+      console.log(
+        `[TUI] open 'resume' on '${sessionName}': isOpen=${parsed.isOpen}, sessions=${parsed.sessions?.length}, pageInfo=${JSON.stringify(parsed.pageInfo)}`
+      );
+    } else {
+      console.log(`[TUI] open '${kind}' on '${sessionName}': isOpen=${parsed.isOpen}`);
+    }
     return res.json({
       success: true,
       kind,
@@ -106,7 +146,7 @@ router.post('/sessions/:name/tui/open', async (req, res) => {
  */
 router.get('/sessions/:name/tui/capture', async (req, res) => {
   const sessionName = req.params.name;
-  const kind = req.query?.kind === 'tasks' ? 'tasks' : 'quota';
+  const kind = normalizeKind(req.query?.kind);
 
   if (!hasSession(sessionName)) {
     return res.status(404).json({ error: `Session '${sessionName}' not found` });
@@ -129,7 +169,7 @@ router.get('/sessions/:name/tui/capture', async (req, res) => {
  */
 router.post('/sessions/:name/tui/close', async (req, res) => {
   const sessionName = req.params.name;
-  const kind = req.body?.kind === 'tasks' ? 'tasks' : 'quota';
+  const kind = normalizeKind(req.body?.kind);
 
   if (!hasSession(sessionName)) {
     return res.status(404).json({ error: `Session '${sessionName}' not found` });
@@ -261,6 +301,225 @@ router.post('/sessions/:name/tui/tasks/kill', async (req, res) => {
     return res.json({
       success: true,
       ...parsed
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Sends /clear to the session if the input box is empty.
+ */
+router.post('/sessions/:name/tui/clear', async (req, res) => {
+  const sessionName = req.params.name;
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+
+  try {
+    let captured = await captureSessionPane(sessionName);
+    if (!isInputBoxEmpty(captured.plain)) {
+      return res.status(409).json({
+        error: 'Input box has text; clear it before running /clear.',
+        inputEmpty: false
+      });
+    }
+
+    console.log(`[TUI] Sending '/clear' to session '${sessionName}'`);
+    sendTmuxKeys(sessionName, '-l "/clear"');
+    await sleep(75);
+    sendTmuxKeys(sessionName, 'Enter');
+
+    await sleep(300);
+    captured = await captureSessionPane(sessionName);
+    if (hasCommandInInput(captured.plain, '/clear')) {
+      sendTmuxKeys(sessionName, 'Enter');
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Pages forward or backward in the /resume list (tries Left/Right, then PageUp/PageDown).
+ */
+router.post('/sessions/:name/tui/resume/page', async (req, res) => {
+  const sessionName = req.params.name;
+  const direction = req.body?.direction === 'prev' ? 'prev' : 'next';
+
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+
+  try {
+    let captured = await captureSessionPane(sessionName);
+    let parsed = parseResumePane(captured);
+
+    if (!parsed.isOpen) {
+      return res.status(409).json({
+        error: 'Resume view is not currently open in this session.',
+        ...parsed
+      });
+    }
+
+    const beforeSig = `${parsed.pageInfo?.start}-${parsed.pageInfo?.end}`;
+    const primaryKey = direction === 'next' ? 'Right' : 'Left';
+    const fallbackKey = direction === 'next' ? 'PageDown' : 'PageUp';
+
+    sendTmuxKeys(sessionName, primaryKey);
+    await sleep(120);
+    captured = await captureSessionPane(sessionName);
+    parsed = parseResumePane(captured);
+
+    const afterPrimarySig = `${parsed.pageInfo?.start}-${parsed.pageInfo?.end}`;
+    if (afterPrimarySig === beforeSig) {
+      sendTmuxKeys(sessionName, fallbackKey);
+      await sleep(120);
+      captured = await captureSessionPane(sessionName);
+      parsed = parseResumePane(captured);
+    }
+
+    return res.json({
+      success: true,
+      ...parsed
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Navigates to a target session in /resume using Up/Down arrow keys, verifies selection,
+ * presses Enter to resume it, and renames the tmux session to the new working dir if possible.
+ */
+router.post('/sessions/:name/tui/resume/select', async (req, res) => {
+  const sessionName = req.params.name;
+  const requestedIndex = Number(req.body?.targetIndex);
+  const expectedTitle = typeof req.body?.expectedTitle === 'string' ? req.body.expectedTitle : '';
+  const expectedCwd = typeof req.body?.expectedCwd === 'string' ? req.body.expectedCwd : '';
+
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+  if (!Number.isInteger(requestedIndex) || requestedIndex < 0) {
+    return res.status(400).json({ error: 'Valid targetIndex is required' });
+  }
+
+  try {
+    let captured = await captureSessionPane(sessionName);
+    let parsed = parseResumePane(captured);
+
+    if (!parsed.isOpen) {
+      return res.status(409).json({
+        error: 'Resume view is not currently open in this session.',
+        ...parsed
+      });
+    }
+
+    let targetIndex = requestedIndex;
+    if (expectedTitle) {
+      const exactIdx = parsed.sessions.findIndex((s) => s.title === expectedTitle);
+      if (exactIdx !== -1) targetIndex = exactIdx;
+    }
+
+    if (targetIndex < 0 || targetIndex >= parsed.sessions.length) {
+      return res.status(404).json({
+        error: 'Target session is no longer in the list.',
+        ...parsed
+      });
+    }
+
+    console.log(
+      `[TUI] resume/select on '${sessionName}': requested=${requestedIndex}, target=${targetIndex}, selected=${parsed.selectedIndex}, total=${parsed.sessions.length}`
+    );
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const currentIdx = parsed.selectedIndex >= 0 ? parsed.selectedIndex : 0;
+      const delta = targetIndex - currentIdx;
+      if (delta === 0) break;
+
+      const keyName = delta > 0 ? 'Down' : 'Up';
+      const steps = Math.min(Math.abs(delta), 40);
+      for (let s = 0; s < steps; s++) {
+        sendTmuxKeys(sessionName, keyName);
+        await sleep(55);
+      }
+
+      await sleep(110);
+      captured = await captureSessionPane(sessionName);
+      parsed = parseResumePane(captured);
+
+      if (expectedTitle) {
+        const updatedIdx = parsed.sessions.findIndex((s) => s.title === expectedTitle);
+        if (updatedIdx !== -1) targetIndex = updatedIdx;
+      }
+    }
+
+    if (parsed.selectedIndex !== -1 && parsed.selectedIndex !== targetIndex) {
+      return res.status(409).json({
+        error: `Could not align selection on target session (selected ${parsed.selectedIndex}, wanted ${targetIndex}). Aborted for safety.`,
+        ...parsed
+      });
+    }
+
+    const chosenCwd = parsed.sessions[targetIndex]?.cwd || expectedCwd;
+
+    // Press Enter to resume the selected session
+    sendTmuxKeys(sessionName, 'Enter');
+
+    // Poll briefly until /resume overlay closes and the resumed session renders
+    for (let i = 0; i < 15; i++) {
+      await sleep(100);
+      captured = await captureSessionPane(sessionName);
+      if (hasActivePromptAtBottom(captured.plain) || !isResumeOverlayOpen(captured.plain)) {
+        break;
+      }
+    }
+
+    // Determine new working directory name to optionally rename the tmux session
+    let targetDirName = extractStatusBarWorkspace(captured.plain);
+    if (!targetDirName && chosenCwd) {
+      targetDirName = path.basename(chosenCwd.replace(/\/+$/, ''));
+    }
+    if (!targetDirName) {
+      try {
+        const paneCwd = execSync(
+          `tmux display-message -p -t ${JSON.stringify('=' + sanitizeSessionName(sessionName) + ':')} "#{pane_current_path}" 2>/dev/null`,
+          { encoding: 'utf-8', env: { ...process.env, PATH: AUGMENTED_PATH } }
+        ).trim();
+        if (paneCwd) targetDirName = path.basename(paneCwd);
+      } catch (e) {}
+    }
+
+    let renamedFrom = null;
+    let renamedTo = null;
+    const sanitizedTarget = targetDirName ? sanitizeSessionName(targetDirName) : '';
+    const sanitizedCurrent = sanitizeSessionName(sessionName);
+
+    if (
+      sanitizedTarget &&
+      sanitizedTarget !== 'session' &&
+      sanitizedTarget !== sanitizedCurrent &&
+      !sanitizedCurrent.startsWith(`${sanitizedTarget}-`)
+    ) {
+      const uniqueName = getUniqueSessionName(sanitizedTarget);
+      const renameResult = renameSession(sessionName, uniqueName);
+      if (renameResult.renamed) {
+        renamedFrom = renameResult.oldName;
+        renamedTo = renameResult.name;
+        renameSessionTracking(renameResult.oldName, renameResult.name);
+        broadcastSessionRenamed(renameResult.oldName, renameResult.name);
+        broadcastSessionsList();
+        console.log(`[TUI] Auto-renamed resumed session '${renamedFrom}' -> '${renamedTo}'`);
+      }
+    }
+
+    return res.json({
+      success: true,
+      renamedFrom,
+      renamedTo
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

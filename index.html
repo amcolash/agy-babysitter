@@ -490,8 +490,28 @@
 
       <!-- Floating Action Button (FAB) Speed Dial (All Mobile & Tablet Devices) -->
       <div id="fab-container" class="fixed bottom-8 right-8 z-40 flex flex-col items-center pointer-events-none">
-        <!-- Speed dial sub-buttons: Quota, Tasks, ESC, Up, Down, Enter (opened above keyboard FAB) -->
+        <!-- Speed dial sub-buttons: Clear, Resume, Quota, Tasks, ESC, Up, Down, Enter (opened above keyboard FAB) -->
         <div id="fab-menu" class="hidden flex flex-col items-center gap-2.5 mb-2.5 transition-all duration-200 ease-out origin-bottom">
+          <button
+            id="btn-fab-clear"
+            title="Clear Conversation (/clear)"
+            aria-label="Clear Conversation"
+            class="hidden w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-red hover:bg-doom-red/20 text-doom-red flex items-center justify-center font-bold text-xs shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+          <button
+            id="btn-fab-resume"
+            title="Resume Session (/resume)"
+            aria-label="Resume Session"
+            class="hidden w-11 h-11 rounded-full bg-doom-bg-alt border border-doom-border hover:border-doom-blue hover:bg-doom-blue/20 text-doom-blue flex items-center justify-center font-bold text-xs shadow-xl shadow-black/60 transition duration-150 active:scale-90 cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </button>
           <button
             id="btn-fab-quota"
             title="View Quota (/quota)"
@@ -834,6 +854,92 @@
               id="tasks-modal-raw"
               class="hidden bg-doom-bg-dark border border-doom-border rounded-lg p-3 font-mono text-[11px] sm:text-xs text-doom-fg-light whitespace-pre overflow-x-auto overflow-y-auto max-h-72 leading-relaxed"
             ></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resume Modal (/resume) -->
+      <div
+        id="resume-modal-overlay"
+        class="tui-modal-overlay hidden fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      >
+        <div
+          class="bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl max-h-[88vh] shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+        >
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-doom-border">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-blue shadow-sm shadow-doom-blue shrink-0"></span>
+              <div class="flex flex-col min-w-0">
+                <h3 class="font-bold text-doom-fg-light text-sm sm:text-base leading-snug">Resume Session</h3>
+                <span id="resume-modal-session" class="text-[11px] font-mono text-doom-fg-dark truncate"></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="btn-toggle-resume-raw"
+                class="text-[11px] font-mono text-doom-fg-dark hover:text-doom-fg-light px-2 py-1 rounded hover:bg-doom-bg border border-transparent hover:border-doom-border transition cursor-pointer"
+                title="Toggle raw terminal output"
+              >
+                Raw
+              </button>
+              <button
+                type="button"
+                id="btn-refresh-resume-modal"
+                class="text-doom-fg-dark hover:text-doom-blue p-1.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Refresh sessions"
+                title="Refresh"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="btn-close-resume-modal"
+                class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Close resume modal"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
+            <div id="resume-modal-loading" class="hidden py-6 text-center text-xs text-doom-fg-dark flex items-center justify-center gap-2">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-doom-blue border-t-transparent animate-spin"></span>
+              <span>Reading /resume from session...</span>
+            </div>
+            <div id="resume-modal-status" class="hidden py-4 text-center text-xs text-doom-fg-dark"></div>
+            <div id="resume-modal-list" class="flex flex-col gap-2"></div>
+            <pre
+              id="resume-modal-raw"
+              class="hidden bg-doom-bg-dark border border-doom-border rounded-lg p-3 font-mono text-[11px] sm:text-xs text-doom-fg-light whitespace-pre overflow-x-auto overflow-y-auto max-h-72 leading-relaxed"
+            ></pre>
+          </div>
+
+          <!-- Pagination Footer -->
+          <div
+            id="resume-modal-pagination"
+            class="hidden shrink-0 flex items-center justify-between pt-2.5 border-t border-doom-border text-xs font-mono"
+          >
+            <button
+              type="button"
+              id="btn-resume-prev-page"
+              class="px-3 py-1.5 rounded-md bg-doom-bg-dark hover:bg-doom-bg text-doom-fg-light border border-doom-border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              &lt; Prev
+            </button>
+            <span id="resume-modal-page-info" class="text-doom-fg-dark"></span>
+            <button
+              type="button"
+              id="btn-resume-next-page"
+              class="px-3 py-1.5 rounded-md bg-doom-bg-dark hover:bg-doom-bg text-doom-fg-light border border-doom-border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Next &gt;
+            </button>
           </div>
         </div>
       </div>
