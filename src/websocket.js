@@ -381,7 +381,7 @@ export function setupAssetWatcher(wss, targetDir) {
               client.send(reloadMsg);
             }
           }
-        }, 150);
+        }, 2000);
       });
     }
   } catch (err) {
