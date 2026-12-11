@@ -17,10 +17,12 @@ import {
   hasActivePromptAtBottom,
   isQuotaOverlayOpen,
   isTasksOverlayOpen,
+  isTaskOutputOverlayOpen,
   isResumeOverlayOpen,
   isModelOverlayOpen,
   parseQuotaPane,
   parseTasksPane,
+  parseTaskOutputPane,
   parseResumePane,
   parseModelPane,
   extractStatusBarWorkspace
@@ -38,14 +40,19 @@ function normalizeKind(rawKind) {
 }
 
 function isOverlayOpen(kind, plain) {
-  if (kind === 'tasks') return isTasksOverlayOpen(plain);
+  if (kind === 'tasks') return isTasksOverlayOpen(plain) || isTaskOutputOverlayOpen(plain);
   if (kind === 'resume') return isResumeOverlayOpen(plain);
   if (kind === 'model') return isModelOverlayOpen(plain);
   return isQuotaOverlayOpen(plain);
 }
 
 function parseOverlay(kind, captured) {
-  if (kind === 'tasks') return parseTasksPane(captured);
+  if (kind === 'tasks') {
+    if (isTaskOutputOverlayOpen(captured.plain)) {
+      return { mode: 'output', ...parseTaskOutputPane(captured) };
+    }
+    return { mode: 'list', ...parseTasksPane(captured) };
+  }
   if (kind === 'resume') return parseResumePane(captured);
   if (kind === 'model') return parseModelPane(captured);
   return parseQuotaPane(captured);
@@ -71,7 +78,7 @@ router.get('/sessions/:name/tui/status', async (req, res) => {
     return res.json({
       inputEmpty: isInputBoxEmpty(captured.plain),
       quotaOpen: isQuotaOverlayOpen(captured.plain),
-      tasksOpen: isTasksOverlayOpen(captured.plain),
+      tasksOpen: isTasksOverlayOpen(captured.plain) || isTaskOutputOverlayOpen(captured.plain),
       resumeOpen: isResumeOverlayOpen(captured.plain),
       modelOpen: isModelOverlayOpen(captured.plain)
     });
@@ -215,6 +222,87 @@ router.post('/sessions/:name/tui/close', async (req, res) => {
 });
 
 /**
+ * Navigates to a target task in /tasks using Up/Down arrow keys and verifies selection.
+ * @returns {Promise<{ ok: true, captured: any, parsed: any, targetIndex: number } | { ok: false, status: number, body: any }>}
+ */
+async function navigateToTaskInList(sessionName, requestedIndex, expectedTitle, actionLabel = 'action') {
+  let captured = await captureSessionPane(sessionName);
+  let parsed = parseTasksPane(captured);
+
+  if (!parsed.isOpen) {
+    return {
+      ok: false,
+      status: 409,
+      body: {
+        error: 'Tasks view is not currently open in this session.',
+        ...parsed
+      }
+    };
+  }
+
+  let targetIndex = requestedIndex;
+  if (expectedTitle) {
+    const exactIdx = parsed.tasks.findIndex((t) => t.title === expectedTitle);
+    if (exactIdx !== -1) {
+      targetIndex = exactIdx;
+    }
+  }
+
+  if (targetIndex < 0 || targetIndex >= parsed.tasks.length) {
+    return {
+      ok: false,
+      status: 404,
+      body: {
+        error: 'Target task is no longer in the list.',
+        ...parsed
+      }
+    };
+  }
+
+  console.log(
+    `[TUI] tasks/${actionLabel} on '${sessionName}': requested=${requestedIndex}, target=${targetIndex}, selected=${parsed.selectedIndex}, total=${parsed.tasks.length}`
+  );
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const currentIdx = parsed.selectedIndex >= 0 ? parsed.selectedIndex : 0;
+    const delta = targetIndex - currentIdx;
+    if (delta === 0) break;
+
+    const keyName = delta > 0 ? 'Down' : 'Up';
+    const steps = Math.min(Math.abs(delta), 30);
+    for (let s = 0; s < steps; s++) {
+      sendTmuxKeys(sessionName, keyName);
+      await sleep(55);
+    }
+
+    await sleep(110);
+    captured = await captureSessionPane(sessionName);
+    parsed = parseTasksPane(captured);
+
+    if (expectedTitle) {
+      const updatedIdx = parsed.tasks.findIndex((t) => t.title === expectedTitle);
+      if (updatedIdx !== -1) targetIndex = updatedIdx;
+    }
+  }
+
+  if (parsed.selectedIndex !== -1 && parsed.selectedIndex !== targetIndex) {
+    console.warn(
+      `[TUI] tasks/${actionLabel} aborted on '${sessionName}': selected=${parsed.selectedIndex} !== target=${targetIndex}`
+    );
+    return {
+      ok: false,
+      status: 409,
+      body: {
+        error: `Could not align selection on target task (selected ${parsed.selectedIndex}, wanted ${targetIndex}).`,
+        ...parsed
+      }
+    };
+  }
+
+  return { ok: true, captured, parsed, targetIndex };
+}
+
+/**
  * Navigates to a target task in /tasks using Up/Down arrow keys, verifies selection,
  * and sends 'K' to kill the task.
  */
@@ -231,68 +319,12 @@ router.post('/sessions/:name/tui/tasks/kill', async (req, res) => {
   }
 
   try {
-    let captured = await captureSessionPane(sessionName);
-    let parsed = parseTasksPane(captured);
-
-    if (!parsed.isOpen) {
-      return res.status(409).json({
-        error: 'Tasks view is not currently open in this session.',
-        ...parsed
-      });
+    const nav = await navigateToTaskInList(sessionName, requestedIndex, expectedTitle, 'kill');
+    if (!nav.ok) {
+      return res.status(nav.status).json(nav.body);
     }
 
-    // Resolve targetIndex: prefer matching expectedTitle if list shifted
-    let targetIndex = requestedIndex;
-    if (expectedTitle) {
-      const exactIdx = parsed.tasks.findIndex((t) => t.title === expectedTitle);
-      if (exactIdx !== -1) {
-        targetIndex = exactIdx;
-      }
-    }
-
-    if (targetIndex < 0 || targetIndex >= parsed.tasks.length) {
-      return res.status(404).json({
-        error: 'Target task is no longer in the list.',
-        ...parsed
-      });
-    }
-
-    console.log(
-      `[TUI] tasks/kill on '${sessionName}': requested=${requestedIndex}, target=${targetIndex}, selected=${parsed.selectedIndex}, total=${parsed.tasks.length}`
-    );
-
-    // Navigate from current selectedIndex to targetIndex (up to 2 corrective attempts)
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const currentIdx = parsed.selectedIndex >= 0 ? parsed.selectedIndex : 0;
-      const delta = targetIndex - currentIdx;
-      if (delta === 0) break;
-
-      const keyName = delta > 0 ? 'Down' : 'Up';
-      const steps = Math.min(Math.abs(delta), 30);
-      for (let s = 0; s < steps; s++) {
-        sendTmuxKeys(sessionName, keyName);
-        await sleep(55);
-      }
-
-      await sleep(110);
-      captured = await captureSessionPane(sessionName);
-      parsed = parseTasksPane(captured);
-
-      if (expectedTitle) {
-        const updatedIdx = parsed.tasks.findIndex((t) => t.title === expectedTitle);
-        if (updatedIdx !== -1) targetIndex = updatedIdx;
-      }
-    }
-
-    if (parsed.selectedIndex !== -1 && parsed.selectedIndex !== targetIndex) {
-      console.warn(
-        `[TUI] tasks/kill aborted on '${sessionName}': selected=${parsed.selectedIndex} !== target=${targetIndex}`
-      );
-      return res.status(409).json({
-        error: `Could not align selection on target task (selected ${parsed.selectedIndex}, wanted ${targetIndex}). Aborted kill for safety.`,
-        ...parsed
-      });
-    }
+    let { captured, parsed, targetIndex } = nav;
 
     // Send 'k' (and fallback 'K' if still active) to kill the selected task
     const beforeTitle = parsed.tasks[targetIndex]?.title || '';
@@ -317,6 +349,107 @@ router.post('/sessions/:name/tui/tasks/kill', async (req, res) => {
     return res.json({
       success: true,
       ...parsed
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Navigates to a target task in /tasks and presses Enter to open its output view.
+ */
+router.post('/sessions/:name/tui/tasks/open-output', async (req, res) => {
+  const sessionName = req.params.name;
+  const requestedIndex = Number(req.body?.targetIndex);
+  const expectedTitle = typeof req.body?.expectedTitle === 'string' ? req.body.expectedTitle : '';
+
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+  if (!Number.isInteger(requestedIndex) || requestedIndex < 0) {
+    return res.status(400).json({ error: 'Valid targetIndex is required' });
+  }
+
+  try {
+    // If output view is already open, just return its current capture
+    let captured = await captureSessionPane(sessionName);
+    if (isTaskOutputOverlayOpen(captured.plain)) {
+      return res.json({
+        success: true,
+        taskTitle: expectedTitle,
+        ...parseTaskOutputPane(captured)
+      });
+    }
+
+    const nav = await navigateToTaskInList(sessionName, requestedIndex, expectedTitle, 'open-output');
+    if (!nav.ok) {
+      return res.status(nav.status).json(nav.body);
+    }
+
+    const taskTitle = nav.parsed.tasks[nav.targetIndex]?.title || expectedTitle;
+    sendTmuxKeys(sessionName, 'Enter');
+
+    let parsedOutput = null;
+    for (let i = 0; i < 15; i++) {
+      await sleep(80);
+      captured = await captureSessionPane(sessionName);
+      parsedOutput = parseTaskOutputPane(captured);
+      if (parsedOutput.isOpen) {
+        break;
+      }
+    }
+
+    return res.json({
+      success: true,
+      taskTitle,
+      ...(parsedOutput || parseTaskOutputPane(captured))
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Captures the currently open task output view without sending keys.
+ */
+router.get('/sessions/:name/tui/tasks/output', async (req, res) => {
+  const sessionName = req.params.name;
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+
+  try {
+    const captured = await captureSessionPane(sessionName);
+    return res.json(parseTaskOutputPane(captured));
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Exits the task output view back to the /tasks list using Escape.
+ */
+router.post('/sessions/:name/tui/tasks/back', async (req, res) => {
+  const sessionName = req.params.name;
+  if (!hasSession(sessionName)) {
+    return res.status(404).json({ error: `Session '${sessionName}' not found` });
+  }
+
+  try {
+    let captured = await captureSessionPane(sessionName);
+    if (isTaskOutputOverlayOpen(captured.plain)) {
+      sendTmuxKeys(sessionName, 'Escape');
+      for (let i = 0; i < 10; i++) {
+        await sleep(70);
+        captured = await captureSessionPane(sessionName);
+        if (isTasksOverlayOpen(captured.plain)) {
+          break;
+        }
+      }
+    }
+    return res.json({
+      success: true,
+      ...parseTasksPane(captured)
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

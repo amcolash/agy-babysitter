@@ -324,6 +324,100 @@ export function parseQuotaPane(captured) {
 }
 
 /**
+ * Detects whether the pane currently displays an agy /tasks output detail view.
+ * @param {string} plain
+ * @returns {boolean}
+ */
+export function isTaskOutputOverlayOpen(plain) {
+  if (!plain) return false;
+  if (hasActivePromptAtBottom(plain)) return false;
+  const tail = getActiveTailLines(plain, 15).join('\n');
+  const hasOutputFooter = /↑\/↓\s*scroll\s*·\s*pgup\/pgdown\s*page.*esc\s*back/i.test(tail);
+  const hasLineRange = /\(\d+[–-]\d+\s+of\s+\d+\s+lines\)/i.test(tail);
+  return hasOutputFooter || (hasLineRange && /\besc\s+back\b/i.test(tail));
+}
+
+/**
+ * Parses /tasks output detail view from captured pane output.
+ * @param {{ raw: string, plain: string, rawLines: string[], plainLines: string[] }} captured
+ */
+export function parseTaskOutputPane(captured) {
+  const { raw, plain, plainLines } = captured;
+  const isOpen = isTaskOutputOverlayOpen(plain);
+
+  // Strip trailing agy status bar lines
+  let endIdx = plainLines.length;
+  while (endIdx > 0 && (!plainLines[endIdx - 1].trim() || isAgyStatusBarLine(plainLines[endIdx - 1]))) {
+    endIdx--;
+  }
+
+  const windowLines = plainLines.slice(0, endIdx);
+  let footerIdx = -1;
+  let rangeIdx = -1;
+  let rangeStart = null;
+  let rangeEnd = null;
+  let totalLines = null;
+
+  const footerRegex = /↑\/↓\s*scroll\s*·\s*pgup\/pgdown\s*page.*esc\s*back/i;
+  const rangeRegex = /^\s*\((\d+)[–-](\d+)\s+of\s+(\d+)\s+lines\)\s*$/i;
+
+  for (let i = windowLines.length - 1; i >= Math.max(0, windowLines.length - 15); i--) {
+    const line = windowLines[i];
+    if (footerIdx === -1 && footerRegex.test(line)) {
+      footerIdx = i;
+      continue;
+    }
+    const m = line.match(rangeRegex);
+    if (rangeIdx === -1 && m) {
+      rangeIdx = i;
+      rangeStart = Number(m[1]);
+      rangeEnd = Number(m[2]);
+      totalLines = Number(m[3]);
+      break;
+    }
+  }
+
+  let contentEnd = rangeIdx !== -1 ? rangeIdx : (footerIdx !== -1 ? footerIdx : windowLines.length);
+  while (contentEnd > 0 && !windowLines[contentEnd - 1].trim()) {
+    contentEnd--;
+  }
+
+  const visibleCount =
+    rangeStart !== null && rangeEnd !== null && rangeEnd >= rangeStart
+      ? Math.max(1, rangeEnd - rangeStart + 1)
+      : 30;
+  let contentStart = Math.max(0, contentEnd - visibleCount);
+
+  // Never include horizontal divider lines from chat/input boxes above the output
+  const isDividerLine = (l) => /^[─━═\-]{10,}$/.test(l.trim());
+  for (let i = contentEnd - 1; i >= contentStart; i--) {
+    if (isDividerLine(windowLines[i])) {
+      contentStart = i + 1;
+      break;
+    }
+  }
+
+  let lines = windowLines.slice(contentStart, contentEnd);
+  while (lines.length > 0 && (!lines[0].trim() || isDividerLine(lines[0]))) {
+    lines.shift();
+  }
+  while (lines.length > 0 && (!lines[lines.length - 1].trim() || isDividerLine(lines[lines.length - 1]))) {
+    lines.pop();
+  }
+
+  return {
+    isOpen,
+    lines,
+    text: lines.join('\n'),
+    rangeStart,
+    rangeEnd,
+    totalLines,
+    plain: lines.join('\n'),
+    raw
+  };
+}
+
+/**
  * Detects whether the pane currently displays an agy /tasks overlay.
  * @param {string} plain
  * @returns {boolean}
