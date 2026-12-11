@@ -106,8 +106,8 @@ export function showDisconnectedOverlay(title, subtitle, options = {}) {
   disconnectedOverlay.classList.remove('hidden');
   updateStatus('disconnected', title || 'Connecting to Server...');
 
-  // Start localhost fallback check only after tunnel disconnect overlay is shown (and not for auth/update)
-  if (!isServerUpdating && !options.showAuthAction) {
+  // Start localhost fallback check only after tunnel disconnect overlay is shown (and not for auth/update/rate-limit)
+  if (!isServerUpdating && !options.showAuthAction && !options.isRateLimited) {
     scheduleAutoScan(false);
   }
 
@@ -150,8 +150,55 @@ export function clearDisconnectedOverlayTimer() {
   }
 }
 
+let rateLimitTimer = null;
+let rateLimitUntil = 0;
+
+export function clearRateLimitCooldown() {
+  if (rateLimitTimer) {
+    clearInterval(rateLimitTimer);
+    rateLimitTimer = null;
+  }
+  rateLimitUntil = 0;
+}
+
+export function showRateLimitCooldown(retryAfterSeconds = 15, reason = '') {
+  const seconds = Math.max(1, Math.ceil(Number(retryAfterSeconds) || 15));
+  const targetUntil = Date.now() + seconds * 1000;
+  if (targetUntil > rateLimitUntil) {
+    rateLimitUntil = targetUntil;
+  }
+
+  clearDisconnectedOverlayTimer();
+  clearReconnectTimer();
+  isPollingForOnline = false;
+
+  const baseReason = (reason || 'Too many failed authentication attempts from this IP.')
+    .replace(/\s*Try again in \d+s\.?$/i, '')
+    .trim();
+
+  const updateCountdown = () => {
+    const remaining = Math.max(0, Math.ceil((rateLimitUntil - Date.now()) / 1000));
+    if (remaining <= 0) {
+      clearRateLimitCooldown();
+      window.location.reload();
+      return;
+    }
+    showDisconnectedOverlay(
+      'Rate Limited (429)',
+      `${baseReason} Retrying automatically in ${remaining}s...`,
+      { isRateLimited: true }
+    );
+  };
+
+  updateCountdown();
+  if (!rateLimitTimer) {
+    rateLimitTimer = setInterval(updateCountdown, 1000);
+  }
+}
+
 export function hideDisconnectedOverlay() {
   clearDisconnectedOverlayTimer();
+  clearRateLimitCooldown();
   resetDiscoveryState();
   if (disconnectedOverlay) {
     disconnectedOverlay.classList.add('hidden');
@@ -249,6 +296,12 @@ async function checkAuthOrServerStatus() {
       );
       return;
     }
+    if (res.status === 429) {
+      const errBody = await res.clone().json().catch(() => null);
+      const retryAfter = errBody?.retryAfterSeconds || Number(res.headers.get('Retry-After')) || 15;
+      showRateLimitCooldown(retryAfter, errBody?.error);
+      return;
+    }
     if (res.status === 401 || res.status === 403) {
       const errBody = await res.clone().json().catch(() => null);
       if (res.status === 401 && errBody?.authRequired) {
@@ -303,6 +356,12 @@ export function startPollingServerOnline() {
           'Remote tunnel session expired. Click "Clear Cache & Re-auth" when online, or scan for a local server.',
           { showAuthAction: true }
         );
+        return;
+      }
+      if (res.status === 429) {
+        const errBody = await res.clone().json().catch(() => null);
+        const retryAfter = errBody?.retryAfterSeconds || Number(res.headers.get('Retry-After')) || 15;
+        showRateLimitCooldown(retryAfter, errBody?.error);
         return;
       }
       if (res.status === 401 || res.status === 403) {

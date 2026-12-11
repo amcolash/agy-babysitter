@@ -1,4 +1,4 @@
-import { showDisconnectedOverlay, isServerUpdatingState, startPollingServerOnline, updateStatus } from './socket.js';
+import { showDisconnectedOverlay, showRateLimitCooldown, isServerUpdatingState, startPollingServerOnline, updateStatus } from './socket.js';
 import { apiUrl, isUsingCustomServer } from './serverTarget.js';
 import { authFetch, clearAuthToken, promptForAuth } from './auth.js';
 
@@ -29,6 +29,14 @@ export async function safeFetchJson(url, options = {}) {
         { showAuthAction: true }
       );
       throw new Error('Auth redirect detected');
+    }
+
+    // Handle 429 Too Many Requests with a visible cooldown overlay
+    if (res.status === 429) {
+      const errBody = await res.clone().json().catch(() => null);
+      const retryAfter = errBody?.retryAfterSeconds || Number(res.headers.get('Retry-After')) || 15;
+      showRateLimitCooldown(retryAfter, errBody?.error);
+      throw new Error(errBody?.error || `Too many requests (retry in ${retryAfter}s)`);
     }
 
     // Handle 401 Unauthorized or 403 Forbidden (app auth vs proxy/Cloudflare Access)

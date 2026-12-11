@@ -9,7 +9,7 @@ const CONFIG_DIR = process.env.XDG_CONFIG_HOME
   : path.join(os.homedir(), '.config', 'agy-babysitter');
 export const AUTH_TOKENS_FILE = path.join(CONFIG_DIR, 'auth-tokens.json');
 export const AUTH_COOKIE_NAME = 'agy_auth_token';
-export const AUTH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+export const AUTH_TTL_MS = 180 * 24 * 60 * 60 * 1000; // 6 months (180 days)
 
 const FAILURE_RESET_MS = 60 * 60 * 1000; // Reset failure counter after 1 hour
 const BACKOFF_STEPS_MS = [0, 15_000, 60_000, 300_000, 900_000, 3_600_000]; // 0s, 15s, 1m, 5m, 15m, 1h
@@ -65,7 +65,7 @@ export function getAuthBlockStatus(req) {
 }
 
 /**
- * Record an auth failure for an IP and apply exponential backoff after 5 fails.
+ * Record an auth failure for an IP and apply exponential backoff after 10 fails.
  * @param {import('http').IncomingMessage} req
  * @returns {{ fails: number, blocked: boolean, retryAfterSeconds: number }}
  */
@@ -77,7 +77,7 @@ export function recordAuthFailure(req) {
   entry.fails += 1;
   entry.lastFailAt = now;
 
-  const tier = Math.min(Math.floor((entry.fails - 1) / 5), BACKOFF_STEPS_MS.length - 1);
+  const tier = Math.min(Math.floor((entry.fails - 1) / 10), BACKOFF_STEPS_MS.length - 1);
   const delayMs = BACKOFF_STEPS_MS[tier];
   entry.blockedUntil = delayMs > 0 ? now + delayMs : 0;
   ipFailures.set(ip, entry);
@@ -230,7 +230,7 @@ export function verifyPassword(password) {
 }
 
 /**
- * Create and persist a new auth token (UUID) valid for 30 days.
+ * Create and persist a new auth token (UUID) valid for 6 months (180 days).
  * @returns {{ token: string, createdAt: number, expiresAt: number }}
  */
 export function issueAuthToken() {
@@ -347,24 +347,15 @@ export function isRequestAuthenticated(req) {
  * Express middleware that requires valid auth for all API routes.
  */
 export function requireAuthMiddleware(req, res, next) {
+  if (isRequestAuthenticated(req)) {
+    return next();
+  }
   const blockStatus = getAuthBlockStatus(req);
   if (blockStatus.blocked) {
     res.setHeader('Retry-After', String(blockStatus.retryAfterSeconds));
     return res.status(429).json({
       error: `Too many failed attempts. Try again in ${blockStatus.retryAfterSeconds}s.`,
       retryAfterSeconds: blockStatus.retryAfterSeconds,
-      authRequired: true
-    });
-  }
-  if (isRequestAuthenticated(req)) {
-    return next();
-  }
-  const failInfo = recordAuthFailure(req);
-  if (failInfo.blocked) {
-    res.setHeader('Retry-After', String(failInfo.retryAfterSeconds));
-    return res.status(429).json({
-      error: `Too many failed attempts. Try again in ${failInfo.retryAfterSeconds}s.`,
-      retryAfterSeconds: failInfo.retryAfterSeconds,
       authRequired: true
     });
   }

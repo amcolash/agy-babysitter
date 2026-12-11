@@ -127,7 +127,7 @@ function renderQuotaData(data) {
   });
 }
 
-async function fetchQuota(openCommand = true) {
+async function fetchQuota(openCommand = true, force = false) {
   if (!activeSession) return;
   if (loadingEl) loadingEl.classList.remove('hidden');
   if (statusEl) statusEl.classList.add('hidden');
@@ -144,7 +144,7 @@ async function fetchQuota(openCommand = true) {
         ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'quota' })
+            body: JSON.stringify({ kind: 'quota', force: Boolean(force) })
           }
         : undefined
     );
@@ -162,7 +162,7 @@ async function fetchQuota(openCommand = true) {
   }
 }
 
-export async function openQuotaModal() {
+export async function openQuotaModal({ force = false } = {}) {
   const session = getCurrentSession();
   if (!session) {
     showToast('No active session selected', 'warning');
@@ -177,7 +177,7 @@ export async function openQuotaModal() {
   if (rawEl) rawEl.classList.add('hidden');
   if (overlay) overlay.classList.remove('hidden');
 
-  await fetchQuota(true);
+  await fetchQuota(true, force);
 }
 
 export async function closeQuotaModal() {

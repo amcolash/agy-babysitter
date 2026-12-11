@@ -46,7 +46,7 @@ router.get('/auth/status', (req, res) => {
 
 /**
  * POST /api/auth/login
- * Verifies password against AUTH_PASSWORD, issues a 30-day UUID token, and sets cookie.
+ * Verifies password against AUTH_PASSWORD, issues a 6-month UUID token, and sets cookie.
  */
 router.post('/auth/login', (req, res) => {
   if (!isAuthEnabled()) {

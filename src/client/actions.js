@@ -41,17 +41,36 @@ function isDesktopCommandCardMode() {
   return !isMobileDevice() && window.innerWidth > 768;
 }
 
+function isCommandButtonDisabled(btn) {
+  return !btn || btn.classList.contains('fab-cmd-disabled') || btn.disabled;
+}
+
+function setCommandButtonDisabled(btn, disabled) {
+  if (!btn) return;
+  const isDisabled = Boolean(disabled);
+  btn.classList.toggle('fab-cmd-disabled', isDisabled);
+  btn.setAttribute('aria-disabled', isDisabled ? 'true' : 'false');
+}
+
+function canTriggerCommandButton(btn) {
+  if (isFabDisabled) return false;
+  if (!isCommandButtonDisabled(btn)) return true;
+  // On desktop, hovering the action menu always allows using its buttons
+  // even when availability detection thinks they are disabled.
+  return isDesktopCommandCardMode() && Boolean(fabMenu && fabMenu.matches(':hover'));
+}
+
 function syncFabMenuDisabledClass() {
   if (!fabMenu) return;
   const allDisabled =
     isFabDisabled ||
-    (fabCommandButtons.length > 0 && fabCommandButtons.every((btn) => btn.disabled));
+    (fabCommandButtons.length > 0 && fabCommandButtons.every((btn) => isCommandButtonDisabled(btn)));
   fabMenu.classList.toggle('fab-menu-disabled', allDisabled);
 }
 
 function setAllCommandButtonsDisabled(disabled) {
   fabCommandButtons.forEach((btn) => {
-    btn.disabled = Boolean(disabled);
+    setCommandButtonDisabled(btn, disabled);
   });
   syncFabMenuDisabledClass();
 }
@@ -149,12 +168,12 @@ async function refreshFabCommandAvailability() {
     if (!isDesktopCommandCardMode() && !isFabOpen) return;
 
     const inputEmpty = Boolean(status.inputEmpty);
-    if (btnFabClear) btnFabClear.disabled = !inputEmpty;
-    if (btnFabCompact) btnFabCompact.disabled = !inputEmpty;
-    if (btnFabModel) btnFabModel.disabled = !(inputEmpty || status.modelOpen);
-    if (btnFabResume) btnFabResume.disabled = !(inputEmpty || status.resumeOpen);
-    if (btnFabQuota) btnFabQuota.disabled = !(inputEmpty || status.quotaOpen);
-    if (btnFabTasks) btnFabTasks.disabled = !(inputEmpty || status.tasksOpen);
+    setCommandButtonDisabled(btnFabClear, !inputEmpty);
+    setCommandButtonDisabled(btnFabCompact, !inputEmpty);
+    setCommandButtonDisabled(btnFabModel, !(inputEmpty || status.modelOpen));
+    setCommandButtonDisabled(btnFabResume, !(inputEmpty || status.resumeOpen));
+    setCommandButtonDisabled(btnFabQuota, !(inputEmpty || status.quotaOpen));
+    setCommandButtonDisabled(btnFabTasks, !(inputEmpty || status.tasksOpen));
     syncFabMenuDisabledClass();
   } catch (e) {
     setAllCommandButtonsDisabled(true);
@@ -217,7 +236,8 @@ export function initActions() {
   if (btnFabClear) {
     btnFabClear.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled || btnFabClear.disabled) return;
+      if (!canTriggerCommandButton(btnFabClear)) return;
+      const force = isCommandButtonDisabled(btnFabClear);
       if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       const session = getCurrentSession();
       if (!session) return;
@@ -229,7 +249,9 @@ export function initActions() {
         onConfirm: async () => {
           try {
             await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/clear`, {
-              method: 'POST'
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ force })
             });
             showToast('Cleared conversation', 'success');
             scheduleFabCommandRefresh(400);
@@ -244,7 +266,8 @@ export function initActions() {
   if (btnFabCompact) {
     btnFabCompact.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled || btnFabCompact.disabled) return;
+      if (!canTriggerCommandButton(btnFabCompact)) return;
+      const force = isCommandButtonDisabled(btnFabCompact);
       if (!isDesktopCommandCardMode()) toggleFabMenu(false);
       const session = getCurrentSession();
       if (!session) return;
@@ -256,7 +279,9 @@ export function initActions() {
         onConfirm: async () => {
           try {
             await safeFetchJson(`/api/sessions/${encodeURIComponent(session)}/tui/compact`, {
-              method: 'POST'
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ force })
             });
             showToast('Compacting context...', 'success');
             scheduleFabCommandRefresh(400);
@@ -271,36 +296,40 @@ export function initActions() {
   if (btnFabModel) {
     btnFabModel.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled || btnFabModel.disabled) return;
+      if (!canTriggerCommandButton(btnFabModel)) return;
+      const force = isCommandButtonDisabled(btnFabModel);
       if (!isDesktopCommandCardMode()) toggleFabMenu(false);
-      openModelModal();
+      openModelModal({ force });
     });
   }
 
   if (btnFabResume) {
     btnFabResume.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled || btnFabResume.disabled) return;
+      if (!canTriggerCommandButton(btnFabResume)) return;
+      const force = isCommandButtonDisabled(btnFabResume);
       if (!isDesktopCommandCardMode()) toggleFabMenu(false);
-      openResumeModal();
+      openResumeModal({ force });
     });
   }
 
   if (btnFabQuota) {
     btnFabQuota.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled || btnFabQuota.disabled) return;
+      if (!canTriggerCommandButton(btnFabQuota)) return;
+      const force = isCommandButtonDisabled(btnFabQuota);
       if (!isDesktopCommandCardMode()) toggleFabMenu(false);
-      openQuotaModal();
+      openQuotaModal({ force });
     });
   }
 
   if (btnFabTasks) {
     btnFabTasks.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (isFabDisabled || btnFabTasks.disabled) return;
+      if (!canTriggerCommandButton(btnFabTasks)) return;
+      const force = isCommandButtonDisabled(btnFabTasks);
       if (!isDesktopCommandCardMode()) toggleFabMenu(false);
-      openTasksModal();
+      openTasksModal({ force });
     });
   }
 

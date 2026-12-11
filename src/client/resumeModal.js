@@ -181,7 +181,7 @@ async function handleSelectSession(item, resumeBtn) {
   }
 }
 
-async function fetchResumeSessions(openCommand = true) {
+async function fetchResumeSessions(openCommand = true, force = false) {
   if (!activeSession) return;
   if (loadingEl) loadingEl.classList.remove('hidden');
   if (statusEl) statusEl.classList.add('hidden');
@@ -198,7 +198,7 @@ async function fetchResumeSessions(openCommand = true) {
         ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'resume' })
+            body: JSON.stringify({ kind: 'resume', force: Boolean(force) })
           }
         : undefined
     );
@@ -216,7 +216,7 @@ async function fetchResumeSessions(openCommand = true) {
   }
 }
 
-export async function openResumeModal() {
+export async function openResumeModal({ force = false } = {}) {
   const session = getCurrentSession();
   if (!session) {
     showToast('No active session selected', 'warning');
@@ -232,7 +232,7 @@ export async function openResumeModal() {
   if (rawEl) rawEl.classList.add('hidden');
   if (overlay) overlay.classList.remove('hidden');
 
-  await fetchResumeSessions(true);
+  await fetchResumeSessions(true, force);
 }
 
 export async function closeResumeModal() {

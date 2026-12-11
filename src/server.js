@@ -77,8 +77,9 @@ if (fs.existsSync(publicDir) && publicDir !== clientDir) {
   app.use(express.static(publicDir));
 }
 
-// Auth Routes (unauthenticated)
+// Auth & Discovery Routes (unauthenticated)
 app.use('/api', authRouter);
+app.use('/api', discoveryRouter);
 
 // Require authentication for all remaining API endpoints
 app.use('/api', requireAuthMiddleware);
@@ -88,7 +89,6 @@ app.use('/api', directoriesRouter);
 app.use('/api', sessionsRouter);
 app.use('/api', hooksRouter);
 app.use('/api', quotaRouter);
-app.use('/api', discoveryRouter);
 app.use('/api', pushRouter);
 app.use('/api', tuiRouter);
 

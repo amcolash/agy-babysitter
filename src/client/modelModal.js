@@ -232,7 +232,7 @@ async function handleApplyModel() {
   }
 }
 
-async function fetchModels(openCommand = true) {
+async function fetchModels(openCommand = true, force = false) {
   if (!activeSession) return;
   if (loadingEl) loadingEl.classList.remove('hidden');
   if (statusEl) statusEl.classList.add('hidden');
@@ -249,7 +249,7 @@ async function fetchModels(openCommand = true) {
         ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'model' })
+            body: JSON.stringify({ kind: 'model', force: Boolean(force) })
           }
         : undefined
     );
@@ -278,7 +278,7 @@ async function fetchModels(openCommand = true) {
   }
 }
 
-export async function openModelModal() {
+export async function openModelModal({ force = false } = {}) {
   const session = getCurrentSession();
   if (!session) {
     showToast('No active session selected', 'warning');
@@ -301,7 +301,7 @@ export async function openModelModal() {
   }
   if (overlay) overlay.classList.remove('hidden');
 
-  await fetchModels(true);
+  await fetchModels(true, force);
 }
 
 export async function closeModelModal() {

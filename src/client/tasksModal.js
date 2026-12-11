@@ -195,7 +195,7 @@ async function handleKillTask(task, killBtn) {
   }
 }
 
-async function fetchTasks(openCommand = true, silent = false) {
+async function fetchTasks(openCommand = true, silent = false, force = false) {
   if (!activeSession) return;
   if (!silent && loadingEl) loadingEl.classList.remove('hidden');
   if (!silent && statusEl) statusEl.classList.add('hidden');
@@ -212,7 +212,7 @@ async function fetchTasks(openCommand = true, silent = false) {
         ? {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'tasks' })
+            body: JSON.stringify({ kind: 'tasks', force: Boolean(force) })
           }
         : undefined
     );
@@ -232,7 +232,7 @@ async function fetchTasks(openCommand = true, silent = false) {
   }
 }
 
-export async function openTasksModal() {
+export async function openTasksModal({ force = false } = {}) {
   const session = getCurrentSession();
   if (!session) {
     showToast('No active session selected', 'warning');
@@ -249,7 +249,7 @@ export async function openTasksModal() {
   if (rawEl) rawEl.classList.add('hidden');
   if (overlay) overlay.classList.remove('hidden');
 
-  await fetchTasks(true, false);
+  await fetchTasks(true, false, force);
   if (isOpen) {
     startPolling();
   }

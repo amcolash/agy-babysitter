@@ -170,7 +170,15 @@ body {
     -webkit-backdrop-filter: none;
   }
   body:not(.is-mobile-device) #fab-menu.fab-menu-disabled:hover {
-    opacity: 0.55;
+    opacity: 1;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  body:not(.is-mobile-device) #fab-menu:hover .fab-cmd-btn.fab-cmd-disabled {
+    opacity: 1;
+    filter: none;
+    cursor: pointer;
+    pointer-events: auto;
   }
 }
 
@@ -183,6 +191,7 @@ body {
     transform 150ms ease;
 }
 
+.fab-cmd-btn.fab-cmd-disabled,
 .fab-cmd-btn:disabled {
   opacity: 0.5;
   filter: brightness(0.8) saturate(0.45);

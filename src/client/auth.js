@@ -1,4 +1,5 @@
 import { apiUrl } from './serverTarget.js';
+import { showRateLimitCooldown } from './socket.js';
 
 const STORAGE_KEY_AUTH_TOKEN = 'agy_auth_token';
 const STORAGE_KEY_AUTH_EXPIRES = 'agy_auth_expires_at';
@@ -181,6 +182,12 @@ export function promptForAuth(errorMessage = '') {
 export async function ensureAuthenticated() {
   try {
     const res = await authFetch(apiUrl('/api/auth/status'), { cache: 'no-store' });
+    if (res.status === 429) {
+      const errBody = await res.clone().json().catch(() => null);
+      const retryAfter = errBody?.retryAfterSeconds || Number(res.headers.get('Retry-After')) || 15;
+      showRateLimitCooldown(retryAfter, errBody?.error);
+      return false;
+    }
     const contentType = res.headers.get('content-type') || '';
     if (!res.ok || !contentType.includes('application/json')) {
       return false;

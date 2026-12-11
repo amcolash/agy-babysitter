@@ -87,6 +87,7 @@ router.get('/sessions/:name/tui/status', async (req, res) => {
 router.post('/sessions/:name/tui/open', async (req, res) => {
   const sessionName = req.params.name;
   const kind = normalizeKind(req.body?.kind);
+  const force = Boolean(req.body?.force);
 
   if (!hasSession(sessionName)) {
     return res.status(404).json({ error: `Session '${sessionName}' not found` });
@@ -95,7 +96,7 @@ router.post('/sessions/:name/tui/open', async (req, res) => {
   try {
     let captured = await captureSessionPane(sessionName);
     if (!isOverlayOpen(kind, captured.plain)) {
-      if (!isInputBoxEmpty(captured.plain)) {
+      if (!force && !isInputBoxEmpty(captured.plain)) {
         return res.status(409).json({
           error: 'Input box has text; clear it before running a slash command.',
           inputEmpty: false
@@ -327,13 +328,14 @@ router.post('/sessions/:name/tui/tasks/kill', async (req, res) => {
  */
 async function handleOneShotSlashCommand(req, res, cmd) {
   const sessionName = req.params.name;
+  const force = Boolean(req.body?.force);
   if (!hasSession(sessionName)) {
     return res.status(404).json({ error: `Session '${sessionName}' not found` });
   }
 
   try {
     let captured = await captureSessionPane(sessionName);
-    if (!isInputBoxEmpty(captured.plain)) {
+    if (!force && !isInputBoxEmpty(captured.plain)) {
       return res.status(409).json({
         error: `Input box has text; clear it before running ${cmd}.`,
         inputEmpty: false
