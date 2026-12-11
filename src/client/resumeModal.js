@@ -3,6 +3,11 @@ import { handleServerSessionRenamed } from './sessions.js';
 import { safeFetchJson } from './api.js';
 import { isMobileDevice, term } from './terminal.js';
 import { showToast } from './toast.js';
+import {
+  registerTuiModal,
+  setSessionModalState,
+  clearSessionModalState
+} from './tuiModals.js';
 
 const overlay = document.getElementById('resume-modal-overlay');
 const sessionEl = document.getElementById('resume-modal-session');
@@ -22,9 +27,26 @@ let isOpen = false;
 let activeSession = null;
 let showRaw = false;
 let isBusy = false;
+let lastData = null;
 let pointerDownOnBackdrop = false;
 
+function syncModalState() {
+  if (!activeSession || !isOpen) return;
+  setSessionModalState(activeSession, 'resume', {
+    showRaw,
+    lastData
+  });
+}
+
+function hideResumeOverlay() {
+  isOpen = false;
+  activeSession = null;
+  if (overlay) overlay.classList.add('hidden');
+}
+
 function renderResumeData(data) {
+  lastData = data;
+  syncModalState();
   if (!listEl || !rawEl || !statusEl) return;
   listEl.innerHTML = '';
 
@@ -231,6 +253,8 @@ export async function openResumeModal({ force = false } = {}) {
   if (sessionEl) sessionEl.textContent = session;
   if (rawEl) rawEl.classList.add('hidden');
   if (overlay) overlay.classList.remove('hidden');
+  lastData = null;
+  syncModalState();
 
   await fetchResumeSessions(true, force);
 }
@@ -238,10 +262,8 @@ export async function openResumeModal({ force = false } = {}) {
 export async function closeResumeModal() {
   if (!isOpen) return;
   const sessionToClose = activeSession;
-  isOpen = false;
-  activeSession = null;
-
-  if (overlay) overlay.classList.add('hidden');
+  clearSessionModalState(sessionToClose, 'resume');
+  hideResumeOverlay();
 
   if (sessionToClose) {
     try {
@@ -286,6 +308,24 @@ async function handlePageChange(direction) {
 
 export function initResumeModal() {
   if (!overlay) return;
+
+  registerTuiModal('resume', {
+    hideOverlay: hideResumeOverlay,
+    restoreForSession: async (session, state = {}) => {
+      activeSession = session;
+      isOpen = true;
+      showRaw = Boolean(state.showRaw);
+      isBusy = false;
+      lastData = state.lastData || null;
+      if (sessionEl) sessionEl.textContent = session;
+      if (rawEl) rawEl.classList.toggle('hidden', !showRaw);
+      if (overlay) overlay.classList.remove('hidden');
+      if (lastData) {
+        renderResumeData(lastData);
+      }
+      await fetchResumeSessions(false);
+    }
+  });
 
   if (btnClose) {
     btnClose.addEventListener('click', () => closeResumeModal());

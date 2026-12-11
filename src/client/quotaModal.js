@@ -2,6 +2,11 @@ import { getCurrentSession } from './socket.js';
 import { safeFetchJson } from './api.js';
 import { isMobileDevice, term } from './terminal.js';
 import { showToast } from './toast.js';
+import {
+  registerTuiModal,
+  setSessionModalState,
+  clearSessionModalState
+} from './tuiModals.js';
 
 const overlay = document.getElementById('quota-modal-overlay');
 const sessionEl = document.getElementById('quota-modal-session');
@@ -16,7 +21,22 @@ const btnClose = document.getElementById('btn-close-quota-modal');
 let isOpen = false;
 let activeSession = null;
 let showRaw = false;
+let lastData = null;
 let pointerDownOnBackdrop = false;
+
+function syncModalState() {
+  if (!activeSession || !isOpen) return;
+  setSessionModalState(activeSession, 'quota', {
+    showRaw,
+    lastData
+  });
+}
+
+function hideQuotaOverlay() {
+  isOpen = false;
+  activeSession = null;
+  if (overlay) overlay.classList.add('hidden');
+}
 
 function getBarColorClass(pct, isUsed) {
   if (isUsed) {
@@ -149,6 +169,8 @@ async function fetchQuota(openCommand = true, force = false) {
         : undefined
     );
     if (!isOpen) return;
+    lastData = data;
+    syncModalState();
     renderQuotaData(data);
   } catch (err) {
     if (!isOpen) return;
@@ -172,10 +194,12 @@ export async function openQuotaModal({ force = false } = {}) {
   activeSession = session;
   isOpen = true;
   showRaw = false;
+  lastData = null;
 
   if (sessionEl) sessionEl.textContent = session;
   if (rawEl) rawEl.classList.add('hidden');
   if (overlay) overlay.classList.remove('hidden');
+  syncModalState();
 
   await fetchQuota(true, force);
 }
@@ -183,10 +207,8 @@ export async function openQuotaModal({ force = false } = {}) {
 export async function closeQuotaModal() {
   if (!isOpen) return;
   const sessionToClose = activeSession;
-  isOpen = false;
-  activeSession = null;
-
-  if (overlay) overlay.classList.add('hidden');
+  clearSessionModalState(sessionToClose, 'quota');
+  hideQuotaOverlay();
 
   if (sessionToClose) {
     try {
@@ -207,6 +229,23 @@ export async function closeQuotaModal() {
 
 export function initQuotaModal() {
   if (!overlay) return;
+
+  registerTuiModal('quota', {
+    hideOverlay: hideQuotaOverlay,
+    restoreForSession: async (session, state = {}) => {
+      activeSession = session;
+      isOpen = true;
+      showRaw = Boolean(state.showRaw);
+      lastData = state.lastData || null;
+      if (sessionEl) sessionEl.textContent = session;
+      if (rawEl) rawEl.classList.toggle('hidden', !showRaw);
+      if (overlay) overlay.classList.remove('hidden');
+      if (lastData) {
+        renderQuotaData(lastData);
+      }
+      await fetchQuota(false);
+    }
+  });
 
   if (btnClose) {
     btnClose.addEventListener('click', () => closeQuotaModal());

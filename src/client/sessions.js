@@ -22,6 +22,11 @@ import {
   pruneSessionNotifications,
   onSessionFocused,
 } from "./notifications.js";
+import {
+  onActiveSessionChanged,
+  renameSessionModalState,
+  clearSessionModalState,
+} from "./tuiModals.js";
 
 const btnOpenDrawer = document.getElementById("btn-open-drawer");
 const btnCloseDrawer = document.getElementById("btn-close-drawer");
@@ -253,6 +258,7 @@ export function handleServerSessionRenamed(oldName, newName) {
 
   // Transfer notifications
   renameSessionNotification(oldName, newName);
+  renameSessionModalState(oldName, newName);
 
   // Update custom tab order in localStorage
   const tabOrder = getCustomTabOrder();
@@ -339,6 +345,7 @@ export async function closeOtherSessions(keepSessionName) {
           failed++;
         } else {
           delete sessionLabels[session.name];
+          clearSessionModalState(session.name);
         }
       } catch (err) {
         failed++;
@@ -456,6 +463,7 @@ export function switchToSession(sessionName) {
   syncSessionToStorageAndUrl(sessionName);
   connectTerminal(sessionName);
   onSessionFocused(sessionName);
+  onActiveSessionChanged(sessionName);
   renderSessions();
 }
 

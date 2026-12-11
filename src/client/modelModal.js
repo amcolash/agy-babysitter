@@ -2,6 +2,11 @@ import { getCurrentSession } from './socket.js';
 import { safeFetchJson } from './api.js';
 import { isMobileDevice, term } from './terminal.js';
 import { showToast } from './toast.js';
+import {
+  registerTuiModal,
+  setSessionModalState,
+  clearSessionModalState
+} from './tuiModals.js';
 
 const overlay = document.getElementById('model-modal-overlay');
 const sessionEl = document.getElementById('model-modal-session');
@@ -28,6 +33,20 @@ let pointerDownOnBackdrop = false;
 
 let lastData = null;
 let activeLevels = [];
+
+function syncModalState() {
+  if (!activeSession || !isOpen) return;
+  setSessionModalState(activeSession, 'model', {
+    showRaw,
+    lastData
+  });
+}
+
+function hideModelOverlay() {
+  isOpen = false;
+  activeSession = null;
+  if (overlay) overlay.classList.add('hidden');
+}
 let initialArrowLevelIndex = 0;
 let focusedModel = null;
 
@@ -255,6 +274,7 @@ async function fetchModels(openCommand = true, force = false) {
     );
     if (!isOpen) return;
     renderModelData(data);
+    syncModalState();
     if (openCommand && isOpen) {
       const allModels = Array.isArray(data?.models) ? data.models : [];
       const visibleModels = allModels.filter((m) => !/^orchestrator\b/i.test(m.title || ''));
@@ -300,6 +320,7 @@ export async function openModelModal({ force = false } = {}) {
     btnApply.textContent = 'Apply';
   }
   if (overlay) overlay.classList.remove('hidden');
+  syncModalState();
 
   await fetchModels(true, force);
 }
@@ -307,10 +328,8 @@ export async function openModelModal({ force = false } = {}) {
 export async function closeModelModal() {
   if (!isOpen) return;
   const sessionToClose = activeSession;
-  isOpen = false;
-  activeSession = null;
-
-  if (overlay) overlay.classList.add('hidden');
+  clearSessionModalState(sessionToClose, 'model');
+  hideModelOverlay();
 
   if (sessionToClose) {
     try {
@@ -329,6 +348,24 @@ export async function closeModelModal() {
 
 export function initModelModal() {
   if (!overlay) return;
+
+  registerTuiModal('model', {
+    hideOverlay: hideModelOverlay,
+    restoreForSession: async (session, state = {}) => {
+      activeSession = session;
+      isOpen = true;
+      showRaw = Boolean(state.showRaw);
+      isBusy = false;
+      lastData = state.lastData || null;
+      if (sessionEl) sessionEl.textContent = session;
+      if (rawEl) rawEl.classList.toggle('hidden', !showRaw);
+      if (overlay) overlay.classList.remove('hidden');
+      if (lastData) {
+        renderModelData(lastData);
+      }
+      await fetchModels(false);
+    }
+  });
 
   if (thinkingSliderEl && thinkingLabelEl) {
     thinkingSliderEl.addEventListener('input', () => {

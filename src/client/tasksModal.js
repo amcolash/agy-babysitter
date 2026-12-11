@@ -2,13 +2,24 @@ import { getCurrentSession } from './socket.js';
 import { safeFetchJson } from './api.js';
 import { isMobileDevice, term } from './terminal.js';
 import { showToast } from './toast.js';
+import {
+  registerTuiModal,
+  setSessionModalState,
+  clearSessionModalState
+} from './tuiModals.js';
 
 const overlay = document.getElementById('tasks-modal-overlay');
 const sessionEl = document.getElementById('tasks-modal-session');
 const loadingEl = document.getElementById('tasks-modal-loading');
 const statusEl = document.getElementById('tasks-modal-status');
+const listViewEl = document.getElementById('tasks-list-view');
 const listEl = document.getElementById('tasks-modal-list');
 const rawEl = document.getElementById('tasks-modal-raw');
+const outputViewEl = document.getElementById('tasks-output-view');
+const outputTitleEl = document.getElementById('tasks-output-title');
+const outputMetaEl = document.getElementById('tasks-output-meta');
+const outputContentEl = document.getElementById('tasks-output-content');
+const btnOutputBack = document.getElementById('btn-tasks-output-back');
 const btnToggleRaw = document.getElementById('btn-toggle-tasks-raw');
 const btnRefresh = document.getElementById('btn-refresh-tasks-modal');
 const btnClose = document.getElementById('btn-close-tasks-modal');
@@ -20,8 +31,46 @@ let isBusy = false;
 let pollTimer = null;
 let pointerDownOnBackdrop = false;
 let lastTasksSignature = '';
+let viewMode = 'list'; // 'list' | 'output'
+let activeOutputTask = null;
+let outputLines = [];
+let lastRangeStart = null;
+let lastRangeEnd = null;
+let lastTotalLines = null;
+let lastOutputSignature = '';
+let lastTasksData = null;
+
+function syncModalState() {
+  if (!activeSession || !isOpen) return;
+  setSessionModalState(activeSession, 'tasks', {
+    showRaw,
+    viewMode,
+    activeOutputTask,
+    outputLines: outputLines.slice(),
+    lastRangeStart,
+    lastRangeEnd,
+    lastTotalLines,
+    lastTasksData
+  });
+}
+
+function hideTasksOverlay() {
+  isOpen = false;
+  activeSession = null;
+  stopPolling();
+  if (overlay) overlay.classList.add('hidden');
+}
+
+function resetOutputBuffer() {
+  outputLines = [];
+  lastRangeStart = null;
+  lastRangeEnd = null;
+  lastTotalLines = null;
+  lastOutputSignature = '';
+}
 
 const POLL_INTERVAL_MS = 600;
+const OUTPUT_POLL_INTERVAL_MS = 300;
 
 function getStatusBadge(status) {
   switch (status) {
@@ -47,16 +96,34 @@ function stopPolling() {
   }
 }
 
+function setViewMode(mode) {
+  const prevMode = viewMode;
+  viewMode = mode === 'output' ? 'output' : 'list';
+  if (listViewEl) listViewEl.classList.toggle('hidden', viewMode === 'output');
+  if (outputViewEl) outputViewEl.classList.toggle('hidden', viewMode !== 'output');
+  if (btnToggleRaw) btnToggleRaw.classList.toggle('hidden', viewMode === 'output');
+  if (isOpen && prevMode !== viewMode) {
+    startPolling();
+  }
+}
+
 function startPolling() {
   stopPolling();
+  const interval = viewMode === 'output' ? OUTPUT_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
   pollTimer = setInterval(() => {
     if (!isOpen || isBusy || !activeSession) return;
-    fetchTasks(false, true);
-  }, POLL_INTERVAL_MS);
+    if (viewMode === 'output') {
+      fetchTaskOutput(true);
+    } else {
+      fetchTasks(false, true);
+    }
+  }, interval);
 }
 
 function renderTasksData(data, forceRender = false) {
   if (!listEl || !rawEl || !statusEl) return;
+  lastTasksData = data;
+  syncModalState();
 
   const tasks = Array.isArray(data?.tasks) ? data.tasks : [];
   const plainText = data?.plain || '';
@@ -104,9 +171,11 @@ function renderTasksData(data, forceRender = false) {
     const canKill = task.status === 'stalled' || task.status === 'running' || task.status === 'unknown';
 
     const card = document.createElement('div');
-    card.className = `flex flex-col gap-2 p-3 rounded-lg bg-doom-bg-dark border ${
+    card.className = `flex flex-col gap-2 p-3 rounded-lg bg-doom-bg-dark border transition cursor-pointer hover:border-doom-yellow/60 ${
       task.selected ? 'border-doom-blue/70' : 'border-doom-border'
     }`;
+    card.title = 'Click to view task output';
+    card.addEventListener('click', () => handleOpenTaskOutput(task));
 
     const topRow = document.createElement('div');
     topRow.className = 'flex items-start justify-between gap-2';
@@ -145,7 +214,10 @@ function renderTasksData(data, forceRender = false) {
       killBtn.className =
         'px-2.5 py-1.5 rounded-md bg-doom-red/15 hover:bg-doom-red/30 active:bg-doom-red/40 text-doom-red border border-doom-red/40 text-xs font-bold transition shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
       killBtn.textContent = 'Kill';
-      killBtn.addEventListener('click', () => handleKillTask(task, killBtn));
+      killBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleKillTask(task, killBtn);
+      });
       topRow.appendChild(killBtn);
     }
 
@@ -164,6 +236,186 @@ function renderTasksData(data, forceRender = false) {
 
     listEl.appendChild(card);
   });
+}
+
+function findLineOverlap(existing, incoming) {
+  const maxOverlap = Math.min(existing.length, incoming.length);
+  for (let k = maxOverlap; k >= 1; k--) {
+    let matches = true;
+    const baseOffset = existing.length - k;
+    for (let i = 0; i < k; i++) {
+      if (existing[baseOffset + i] !== incoming[i]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return k;
+  }
+  return 0;
+}
+
+function mergeOutputLines(data) {
+  const incoming = Array.isArray(data?.lines) ? data.lines : [];
+  if (incoming.length === 0) {
+    return false;
+  }
+
+  const rangeStart = Number.isInteger(data?.rangeStart) ? data.rangeStart : null;
+  const rangeEnd = Number.isInteger(data?.rangeEnd) ? data.rangeEnd : null;
+  const totalLines = Number.isInteger(data?.totalLines) ? data.totalLines : null;
+
+  if (outputLines.length === 0 || (totalLines !== null && lastTotalLines !== null && totalLines < lastTotalLines)) {
+    outputLines = incoming.slice();
+    lastRangeStart = rangeStart;
+    lastRangeEnd = rangeEnd;
+    lastTotalLines = totalLines;
+    return true;
+  }
+
+  const overlap = findLineOverlap(outputLines, incoming);
+  if (overlap === incoming.length) {
+    lastRangeStart = rangeStart;
+    lastRangeEnd = rangeEnd;
+    lastTotalLines = totalLines;
+    return false;
+  }
+
+  if (overlap > 0) {
+    outputLines = outputLines.concat(incoming.slice(overlap));
+  } else if (rangeStart !== null && rangeEnd !== null && lastRangeEnd !== null) {
+    if (rangeEnd <= lastRangeEnd) {
+      return false;
+    }
+    if (rangeStart > lastRangeEnd + 1) {
+      const skipped = rangeStart - lastRangeEnd - 1;
+      outputLines.push(`... (${skipped} lines skipped) ...`);
+      outputLines = outputLines.concat(incoming);
+    } else {
+      const newCount = Math.min(incoming.length, rangeEnd - lastRangeEnd);
+      outputLines = outputLines.concat(incoming.slice(incoming.length - newCount));
+    }
+  } else {
+    // Fallback without range metadata and no overlap: append only if content actually changed
+    const prevTail = outputLines.slice(-incoming.length);
+    const same = prevTail.length === incoming.length && prevTail.every((l, i) => l === incoming[i]);
+    if (same) return false;
+    outputLines = outputLines.concat(incoming);
+  }
+
+  lastRangeStart = rangeStart;
+  lastRangeEnd = rangeEnd;
+  lastTotalLines = totalLines;
+
+  if (outputLines.length > 5000) {
+    outputLines = outputLines.slice(-5000);
+  }
+  return true;
+}
+
+function renderTaskOutput(data, forceScroll = false) {
+  if (!outputContentEl || !outputMetaEl) return;
+
+  const changed = mergeOutputLines(data);
+  const sig = `${outputLines.length}|${data?.rangeStart}|${data?.rangeEnd}|${data?.totalLines}`;
+
+  if (data?.totalLines != null && data?.rangeEnd != null) {
+    outputMetaEl.textContent = `${data.rangeStart ?? 1}–${data.rangeEnd} of ${data.totalLines} · Live`;
+  } else {
+    outputMetaEl.textContent = `${outputLines.length} lines · Live`;
+  }
+
+  if (!changed && sig === lastOutputSignature && !forceScroll) {
+    return;
+  }
+  lastOutputSignature = sig;
+
+  const wasNearBottom =
+    forceScroll ||
+    outputContentEl.scrollHeight - outputContentEl.scrollTop - outputContentEl.clientHeight < 40;
+
+  outputContentEl.textContent = outputLines.length > 0 ? outputLines.join('\n') : 'Waiting for task output...';
+
+  if (wasNearBottom) {
+    outputContentEl.scrollTop = outputContentEl.scrollHeight;
+  }
+  syncModalState();
+}
+
+async function handleOpenTaskOutput(task) {
+  if (!activeSession || isBusy) return;
+  isBusy = true;
+  activeOutputTask = { index: task.index, title: task.title };
+  resetOutputBuffer();
+
+  if (outputTitleEl) outputTitleEl.textContent = task.title || 'Task Output';
+  if (outputMetaEl) outputMetaEl.textContent = 'Opening...';
+  if (outputContentEl) outputContentEl.textContent = 'Loading task output...';
+  setViewMode('output');
+
+  try {
+    const data = await safeFetchJson(`/api/sessions/${encodeURIComponent(activeSession)}/tui/tasks/open-output`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetIndex: task.index,
+        expectedTitle: task.title
+      })
+    });
+    if (!isOpen || viewMode !== 'output') return;
+    if (data?.taskTitle && outputTitleEl) {
+      outputTitleEl.textContent = data.taskTitle;
+    }
+    renderTaskOutput(data, true);
+  } catch (err) {
+    if (!isOpen) return;
+    showToast(`Could not open task output: ${err.message}`, 'error');
+    setViewMode('list');
+    activeOutputTask = null;
+  } finally {
+    isBusy = false;
+  }
+}
+
+async function fetchTaskOutput(silent = false) {
+  if (!activeSession || viewMode !== 'output') return;
+  try {
+    const data = await safeFetchJson(`/api/sessions/${encodeURIComponent(activeSession)}/tui/tasks/output`, {
+      silent
+    });
+    if (!isOpen || viewMode !== 'output') return;
+    if (data && data.isOpen === false) {
+      // Output view closed in TUI (e.g. Esc pressed in terminal)
+      setViewMode('list');
+      activeOutputTask = null;
+      await fetchTasks(false, true);
+      return;
+    }
+    renderTaskOutput(data, false);
+  } catch (err) {
+    if (!isOpen || silent) return;
+    showToast(`Output refresh failed: ${err.message}`, 'error');
+  }
+}
+
+async function handleBackToList() {
+  if (!activeSession || isBusy) return;
+  isBusy = true;
+  setViewMode('list');
+  activeOutputTask = null;
+  resetOutputBuffer();
+
+  try {
+    const data = await safeFetchJson(`/api/sessions/${encodeURIComponent(activeSession)}/tui/tasks/back`, {
+      method: 'POST'
+    });
+    if (!isOpen) return;
+    renderTasksData(data, true);
+  } catch (err) {
+    if (!isOpen) return;
+    await fetchTasks(false, true);
+  } finally {
+    isBusy = false;
+  }
 }
 
 async function handleKillTask(task, killBtn) {
@@ -217,6 +469,14 @@ async function fetchTasks(openCommand = true, silent = false, force = false) {
         : undefined
     );
     if (!isOpen) return;
+    if (data?.mode === 'output') {
+      resetOutputBuffer();
+      if (outputTitleEl) outputTitleEl.textContent = data.taskTitle || 'Task Output';
+      setViewMode('output');
+      renderTaskOutput(data, true);
+      return;
+    }
+    setViewMode('list');
     renderTasksData(data);
   } catch (err) {
     if (!isOpen) return;
@@ -244,10 +504,15 @@ export async function openTasksModal({ force = false } = {}) {
   showRaw = false;
   isBusy = false;
   lastTasksSignature = '';
+  activeOutputTask = null;
+  resetOutputBuffer();
+  setViewMode('list');
 
   if (sessionEl) sessionEl.textContent = session;
   if (rawEl) rawEl.classList.add('hidden');
   if (overlay) overlay.classList.remove('hidden');
+  lastTasksData = null;
+  syncModalState();
 
   await fetchTasks(true, false, force);
   if (isOpen) {
@@ -258,11 +523,11 @@ export async function openTasksModal({ force = false } = {}) {
 export async function closeTasksModal() {
   if (!isOpen) return;
   const sessionToClose = activeSession;
-  isOpen = false;
-  activeSession = null;
-  stopPolling();
-
-  if (overlay) overlay.classList.add('hidden');
+  clearSessionModalState(sessionToClose, 'tasks');
+  activeOutputTask = null;
+  resetOutputBuffer();
+  setViewMode('list');
+  hideTasksOverlay();
 
   if (sessionToClose) {
     try {
@@ -284,12 +549,69 @@ export async function closeTasksModal() {
 export function initTasksModal() {
   if (!overlay) return;
 
+  registerTuiModal('tasks', {
+    hideOverlay: hideTasksOverlay,
+    restoreForSession: async (session, state = {}) => {
+      activeSession = session;
+      isOpen = true;
+      isBusy = false;
+      showRaw = Boolean(state.showRaw);
+      lastTasksSignature = '';
+      lastOutputSignature = '';
+      lastTasksData = state.lastTasksData || null;
+      activeOutputTask = state.activeOutputTask || null;
+      outputLines = Array.isArray(state.outputLines) ? state.outputLines.slice() : [];
+      lastRangeStart = state.lastRangeStart ?? null;
+      lastRangeEnd = state.lastRangeEnd ?? null;
+      lastTotalLines = state.lastTotalLines ?? null;
+
+      if (sessionEl) sessionEl.textContent = session;
+      if (rawEl) rawEl.classList.toggle('hidden', !showRaw);
+      if (overlay) overlay.classList.remove('hidden');
+
+      setViewMode(state.viewMode === 'output' ? 'output' : 'list');
+      if (viewMode === 'output') {
+        if (outputTitleEl) outputTitleEl.textContent = activeOutputTask?.title || 'Task Output';
+        if (outputContentEl) {
+          outputContentEl.textContent = outputLines.length > 0 ? outputLines.join('\n') : 'Loading task output...';
+          outputContentEl.scrollTop = outputContentEl.scrollHeight;
+        }
+        if (outputMetaEl) {
+          outputMetaEl.textContent =
+            lastTotalLines != null && lastRangeEnd != null
+              ? `${lastRangeStart ?? 1}–${lastRangeEnd} of ${lastTotalLines} · Live`
+              : `${outputLines.length} lines · Live`;
+        }
+        await fetchTaskOutput(true);
+      } else {
+        if (lastTasksData) {
+          renderTasksData(lastTasksData, true);
+        }
+        await fetchTasks(false, true);
+      }
+
+      if (isOpen) {
+        startPolling();
+      }
+    }
+  });
+
   if (btnClose) {
     btnClose.addEventListener('click', () => closeTasksModal());
   }
 
+  if (btnOutputBack) {
+    btnOutputBack.addEventListener('click', () => handleBackToList());
+  }
+
   if (btnRefresh) {
-    btnRefresh.addEventListener('click', () => fetchTasks(false, false));
+    btnRefresh.addEventListener('click', () => {
+      if (viewMode === 'output') {
+        fetchTaskOutput(false);
+      } else {
+        fetchTasks(false, false);
+      }
+    });
   }
 
   if (btnToggleRaw) {
@@ -314,7 +636,11 @@ export function initTasksModal() {
     if (e.key === 'Escape' && isOpen) {
       e.preventDefault();
       e.stopPropagation();
-      closeTasksModal();
+      if (viewMode === 'output') {
+        handleBackToList();
+      } else {
+        closeTasksModal();
+      }
     }
   }, true);
 }
