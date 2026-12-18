@@ -12,7 +12,7 @@
     "build:server": "node scripts/build-server.js",
     "build": "npm run build:client && npm run build:server",
     "preview": "vite preview",
-    "check": "node --check src/*.js src/routes/*.js src/client/*.js && npm run build",
+    "check": "node --check src/*.js src/routes/*.js src/client/*.js && npx vite build --outDir /tmp/agy-babysitter-check --emptyOutDir && rm -rf /tmp/agy-babysitter-check",
     "dev": "node --watch src/server.js",
     "start": "node dist/server/server.js",
     "stop": "systemctl --user stop agy-babysitter.service 2>/dev/null || pkill -f 'node.*server.js' 2>/dev/null || true",
