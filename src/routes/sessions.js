@@ -1,8 +1,9 @@
 import express from 'express';
-import path from 'path';
+import os from 'os';
+import pty from 'node-pty';
 import config, { resolveTilde } from '../config.js';
 import { listSessions, createSession, terminateSession, renameSession, getUniqueSessionName, hasSession } from '../tmuxManager.js';
-import { isAllowedDirectory, formatDisplayPath } from './directories.js';
+import { isExistingDirectory, isInsideHome } from './directories.js';
 import { getWakelockStatus } from '../wakelock.js';
 import { getRecentSessions } from '../recentSessions.js';
 import { broadcastSessionsList, broadcastSessionRenamed, renameSessionTracking } from '../sessionMonitor.js';
@@ -86,16 +87,89 @@ router.delete('/sessions/:name/label', async (req, res) => {
   }
 });
 
+/**
+ * Verify the current Linux user's password via PAM (`su -c true <user>`) in a PTY
+ * without running the target session with elevated privileges.
+ * @param {string} password
+ * @returns {Promise<boolean>}
+ */
+function verifyUserPassword(password) {
+  return new Promise((resolve) => {
+    if (!password || typeof password !== 'string') {
+      resolve(false);
+      return;
+    }
+
+    const username = os.userInfo().username;
+    let settled = false;
+    let sentPassword = false;
+    let buffer = '';
+
+    let proc;
+    try {
+      proc = pty.spawn('su', ['-c', 'true', username], {
+        name: 'xterm-256color',
+        cols: 80,
+        rows: 24,
+        env: { ...process.env, LC_ALL: 'C' }
+      });
+    } catch {
+      resolve(false);
+      return;
+    }
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        proc.kill();
+      } catch {}
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => finish(false), 10000);
+
+    proc.onData((data) => {
+      buffer += data;
+      if (!sentPassword && /password:/i.test(buffer)) {
+        sentPassword = true;
+        proc.write(password + '\r');
+      }
+    });
+
+    proc.onExit(({ exitCode }) => {
+      finish(exitCode === 0);
+    });
+  });
+}
+
 // API: Create a new session
 router.post('/sessions', async (req, res) => {
   try {
-    const { name, command, cwd, label } = req.body;
+    const { name, command, cwd, label, password } = req.body;
     const sessionCwd = cwd ? resolveTilde(cwd.trim()) : config.DEFAULT_CWD;
 
-    if (!isAllowedDirectory(sessionCwd)) {
+    if (!isExistingDirectory(sessionCwd)) {
       return res.status(400).json({
-        error: `Starting directory '${sessionCwd}' is not allowed. Must be a direct child directory within: ${config.ALLOWED_DIRECTORIES.map(formatDisplayPath).join(', ')} (1 level deep, non-hidden)`
+        error: `Starting directory '${sessionCwd}' does not exist or is not a directory`
       });
+    }
+
+    if (!isInsideHome(sessionCwd)) {
+      if (!password || typeof password !== 'string') {
+        return res.status(400).json({
+          error: 'User password is required to open a session outside your home directory',
+          requiresPassword: true
+        });
+      }
+      const valid = await verifyUserPassword(password);
+      if (!valid) {
+        return res.status(400).json({
+          error: 'Invalid user password',
+          requiresPassword: true
+        });
+      }
     }
 
     const sessionName = name && name.trim() ? name.trim() : getUniqueSessionName(sessionCwd);

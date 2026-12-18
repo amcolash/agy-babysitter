@@ -19,13 +19,56 @@ const selectedCwdDisplay = document.getElementById('selected-cwd-display');
 const newSessionCommandInput = document.getElementById('new-session-command');
 
 const pickerRootTabs = document.getElementById('picker-root-tabs');
+const pickerBrowseBar = document.getElementById('picker-browse-bar');
+const btnBrowseUp = document.getElementById('btn-browse-up');
+const btnBrowseHome = document.getElementById('btn-browse-home');
+const btnBrowseRoot = document.getElementById('btn-browse-root');
+const pickerBreadcrumbs = document.getElementById('picker-breadcrumbs');
+const btnBrowseHidden = document.getElementById('btn-browse-hidden');
 const pickerSearchInput = document.getElementById('picker-search-input');
 const pickerFolderList = document.getElementById('picker-folder-list');
+const outsideHomePasswordGroup = document.getElementById('outside-home-password-group');
+const newSessionPasswordInput = document.getElementById('new-session-password');
+const btnSubmitNewSession = document.getElementById('btn-submit-new-session');
 
 let allowedRoots = [];
 let activeRootIndex = 0;
 let selectedCwd = '';
 let defaultCwd = '';
+let homeDir = '';
+
+let isBrowseMode = false;
+let browseShowHidden = false;
+let browseFocusedPath = '';
+let browseState = {
+  path: '',
+  displayPath: '',
+  parent: null,
+  breadcrumbs: [],
+  folders: []
+};
+
+function isPathOutsideHome(folderPath) {
+  if (!folderPath || !homeDir) return false;
+  if (folderPath === '~' || folderPath.startsWith('~/')) return false;
+  const normalizedHome = homeDir.endsWith('/') ? homeDir.slice(0, -1) : homeDir;
+  if (folderPath === normalizedHome || folderPath.startsWith(normalizedHome + '/')) {
+    return false;
+  }
+  return true;
+}
+
+function updatePasswordPromptVisibility(folderPath) {
+  if (!outsideHomePasswordGroup || !newSessionPasswordInput) return;
+  if (isPathOutsideHome(folderPath)) {
+    outsideHomePasswordGroup.classList.remove('hidden');
+    newSessionPasswordInput.required = true;
+  } else {
+    outsideHomePasswordGroup.classList.add('hidden');
+    newSessionPasswordInput.required = false;
+    newSessionPasswordInput.value = '';
+  }
+}
 
 export function setSelectedCwd(folderPath, displayName = null, baseFolderName = null) {
   selectedCwd = folderPath;
@@ -37,6 +80,7 @@ export function setSelectedCwd(folderPath, displayName = null, baseFolderName = 
   if (newSessionNameInput) {
     newSessionNameInput.value = computeUniqueSessionName(folderBase);
   }
+  updatePasswordPromptVisibility(folderPath);
 }
 
 export async function loadRecentSessions() {
@@ -95,10 +139,15 @@ function applyRecentFolder(folderEntry) {
     );
     if (rootIdx !== -1) {
       activeRootIndex = rootIdx;
-      renderRootTabs();
+      exitBrowseMode(true);
+    } else if (isBrowseMode) {
+      loadBrowseDirectory(folderEntry.cwd);
+    } else {
+      renderFolderList();
     }
+  } else {
+    renderFolderList();
   }
-  renderFolderList();
 
   if (folderEntry.command && newSessionCommandInput) {
     newSessionCommandInput.value = folderEntry.command;
@@ -141,6 +190,10 @@ export async function openModal() {
   modalOpenedAt = Date.now();
   modalOverlay.classList.remove('hidden');
   pickerSearchInput.value = '';
+  if (newSessionPasswordInput) {
+    newSessionPasswordInput.value = '';
+  }
+  exitBrowseMode(false);
 
   try {
     const [_, recent] = await Promise.all([
@@ -162,6 +215,9 @@ export async function openModal() {
 
 export function closeModal() {
   modalOverlay.classList.add('hidden');
+  if (newSessionPasswordInput) {
+    newSessionPasswordInput.value = '';
+  }
   if (!isMobileDevice() && term) {
     term.focus();
   }
@@ -195,6 +251,15 @@ export async function loadAllowedDirectories(recentList = null) {
     if (matchedFolder && matchedRootIdx !== -1) {
       activeRootIndex = matchedRootIdx;
       setSelectedCwd(matchedFolder.path, matchedFolder.displayPath || matchedFolder.name, matchedFolder.name);
+      if (latest && latest.command && newSessionCommandInput) {
+        newSessionCommandInput.value = latest.command;
+      }
+    } else if (targetCwd) {
+      // Current or recent directory is outside allowed roots (e.g. chosen via Browse)
+      const firstNonEmptyRootIdx = allowedRoots.findIndex((r) => (r.folders || []).length > 0);
+      activeRootIndex = firstNonEmptyRootIdx !== -1 ? firstNonEmptyRootIdx : 0;
+      const folderBase = targetCwd.split('/').filter(Boolean).pop() || '/';
+      setSelectedCwd(targetCwd, targetCwd, folderBase);
       if (latest && latest.command && newSessionCommandInput) {
         newSessionCommandInput.value = latest.command;
       }
@@ -357,25 +422,222 @@ function selectFolder(folder) {
   renderFolderList();
 }
 
+function isInAllowedRoots(targetPath) {
+  if (!targetPath || !allowedRoots) return false;
+  return allowedRoots.some((r) => (r.folders || []).some((f) => f.path === targetPath));
+}
+
+function exitBrowseMode(shouldRender = true) {
+  isBrowseMode = false;
+  browseFocusedPath = '';
+  if (pickerBrowseBar) {
+    pickerBrowseBar.classList.add('hidden');
+  }
+  if (pickerSearchInput) {
+    pickerSearchInput.placeholder = 'Search projects...';
+  }
+  if (shouldRender) {
+    renderRootTabs();
+    renderFolderList();
+  }
+}
+
+function enterBrowseMode() {
+  isBrowseMode = true;
+  browseFocusedPath = '';
+  if (pickerSearchInput) {
+    pickerSearchInput.value = '';
+    pickerSearchInput.placeholder = 'Filter folders in current directory...';
+  }
+  if (pickerBrowseBar) {
+    pickerBrowseBar.classList.remove('hidden');
+  }
+  renderRootTabs();
+
+  const startPath =
+    selectedCwd && !isInAllowedRoots(selectedCwd)
+      ? selectedCwd
+      : (browseState.path || homeDir || '/');
+  loadBrowseDirectory(startPath);
+}
+
+function updateHiddenToggleUI() {
+  if (!btnBrowseHidden) return;
+  if (browseShowHidden) {
+    btnBrowseHidden.classList.add('text-doom-blue', 'border-doom-blue/60');
+    btnBrowseHidden.classList.remove('text-doom-fg-dark');
+  } else {
+    btnBrowseHidden.classList.remove('text-doom-blue', 'border-doom-blue/60');
+    btnBrowseHidden.classList.add('text-doom-fg-dark');
+  }
+}
+
+function renderBrowseBreadcrumbs() {
+  if (!pickerBreadcrumbs) return;
+  pickerBreadcrumbs.innerHTML = '';
+
+  const crumbs = browseState.breadcrumbs || [];
+  crumbs.forEach((crumb, idx) => {
+    if (idx > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'text-doom-fg-dark/50 select-none shrink-0';
+      sep.textContent = '/';
+      pickerBreadcrumbs.appendChild(sep);
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isLast = idx === crumbs.length - 1;
+    btn.className = `px-1.5 py-0.5 rounded transition cursor-pointer shrink-0 ${
+      isLast
+        ? 'text-doom-blue font-semibold bg-doom-blue/10'
+        : 'text-doom-fg-dark hover:text-doom-fg-light hover:bg-doom-bg'
+    }`;
+    btn.textContent = crumb.name;
+    btn.title = crumb.path;
+    btn.addEventListener('click', () => {
+      if (crumb.path !== browseState.path) {
+        if (pickerSearchInput) pickerSearchInput.value = '';
+        loadBrowseDirectory(crumb.path);
+      }
+    });
+    pickerBreadcrumbs.appendChild(btn);
+  });
+
+  // Scroll breadcrumbs to the end so current folder is visible
+  pickerBreadcrumbs.scrollLeft = pickerBreadcrumbs.scrollWidth;
+}
+
+async function loadBrowseDirectory(targetPath) {
+  if (!isBrowseMode) return;
+  browseFocusedPath = '';
+  pickerFolderList.innerHTML = '<div class="picker-loading text-xs text-doom-fg-dark p-3 text-center">Loading directory...</div>';
+
+  try {
+    const params = new URLSearchParams({
+      path: targetPath || homeDir || '/',
+      showHidden: browseShowHidden ? '1' : '0'
+    });
+    const data = await safeFetchJson(`/api/directories/browse?${params.toString()}`);
+    if (!isBrowseMode) return;
+
+    browseState = {
+      path: data.path,
+      displayPath: data.displayPath || data.path,
+      parent: data.parent || null,
+      breadcrumbs: data.breadcrumbs || [],
+      folders: data.folders || []
+    };
+
+    const folderBase = browseState.path.split('/').filter(Boolean).pop() || '/';
+    setSelectedCwd(browseState.path, browseState.displayPath, folderBase);
+
+    if (btnBrowseUp) {
+      btnBrowseUp.disabled = !browseState.parent;
+    }
+    updateHiddenToggleUI();
+    renderBrowseBreadcrumbs();
+    renderBrowseFolderList();
+  } catch (err) {
+    pickerFolderList.innerHTML = `<div class="picker-empty text-xs text-doom-red p-3 text-center">${err.message}</div>`;
+  }
+}
+
+function getFilteredBrowseFolders() {
+  const query = (pickerSearchInput.value || '').trim();
+  const folders = browseState.folders || [];
+  if (!query) return folders;
+
+  const scored = [];
+  for (const folder of folders) {
+    const score = fuzzyScore(query, folder.name);
+    if (score > 0) {
+      scored.push({ folder, score });
+    }
+  }
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.folder.name.localeCompare(b.folder.name, undefined, { sensitivity: 'base' });
+  });
+  return scored.map((s) => s.folder);
+}
+
+function renderBrowseFolderList() {
+  const query = (pickerSearchInput.value || '').trim();
+  pickerFolderList.innerHTML = '';
+
+  const foldersToDisplay = getFilteredBrowseFolders();
+
+  if (foldersToDisplay.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'picker-empty text-xs text-doom-fg-dark p-3 text-center';
+    empty.textContent = query
+      ? `No folders matching "${query}" in ${browseState.displayPath}`
+      : `No subdirectories in ${browseState.displayPath} — click "Create & Attach" to use this folder`;
+    pickerFolderList.appendChild(empty);
+    return;
+  }
+
+  foldersToDisplay.forEach((folder) => {
+    const isFocused = browseFocusedPath === folder.path;
+    const item = document.createElement('div');
+    item.className = `picker-item ${isFocused ? 'active' : ''}`;
+    item.dataset.folderPath = folder.path;
+
+    item.innerHTML = `
+      <span class="picker-item-icon">📁</span>
+      <span class="picker-item-name font-medium truncate">${folder.name}</span>
+      <span class="ml-auto text-xs text-doom-fg-dark/70 font-mono">›</span>
+    `;
+
+    item.addEventListener('click', () => {
+      if (pickerSearchInput) pickerSearchInput.value = '';
+      loadBrowseDirectory(folder.path);
+    });
+
+    pickerFolderList.appendChild(item);
+  });
+
+  const activeItem = pickerFolderList.querySelector('.picker-item.active');
+  if (activeItem) {
+    activeItem.scrollIntoView({ block: 'nearest' });
+  }
+}
+
 function renderRootTabs() {
   pickerRootTabs.innerHTML = '';
   allowedRoots.forEach((root, idx) => {
     const tab = document.createElement('button');
     tab.type = 'button';
-    tab.className = `root-tab ${idx === activeRootIndex ? 'active' : ''}`;
+    tab.className = `root-tab ${!isBrowseMode && idx === activeRootIndex ? 'active' : ''}`;
     tab.textContent = `📁 ${root.name}`;
     tab.title = root.path;
     tab.addEventListener('click', () => {
       activeRootIndex = idx;
-      renderRootTabs();
       pickerSearchInput.value = '';
-      renderFolderList();
+      exitBrowseMode(true);
     });
     pickerRootTabs.appendChild(tab);
   });
+
+  const browseTab = document.createElement('button');
+  browseTab.type = 'button';
+  browseTab.className = `root-tab ${isBrowseMode ? 'active' : ''}`;
+  browseTab.textContent = '🗂️ Browse';
+  browseTab.title = 'Browse any folder on computer';
+  browseTab.addEventListener('click', () => {
+    if (!isBrowseMode) {
+      enterBrowseMode();
+    }
+  });
+  pickerRootTabs.appendChild(browseTab);
 }
 
 function renderFolderList() {
+  if (isBrowseMode) {
+    renderBrowseFolderList();
+    return;
+  }
   const activeRoot = allowedRoots[activeRootIndex];
   const query = (pickerSearchInput.value || '').trim();
 
@@ -500,6 +762,7 @@ export async function initInfo() {
   try {
     const info = await safeFetchJson('/api/info');
     defaultCwd = info.defaultCwd || '';
+    homeDir = info.homeDir || '';
     if (newSessionCommandInput) {
       newSessionCommandInput.value = info.defaultCommand || 'agy';
     }
@@ -531,12 +794,72 @@ export function initModal() {
     }
   });
 
+  if (btnBrowseUp) {
+    btnBrowseUp.addEventListener('click', () => {
+      if (isBrowseMode && browseState.parent) {
+        if (pickerSearchInput) pickerSearchInput.value = '';
+        loadBrowseDirectory(browseState.parent);
+      }
+    });
+  }
+  if (btnBrowseHome) {
+    btnBrowseHome.addEventListener('click', () => {
+      if (isBrowseMode) {
+        if (pickerSearchInput) pickerSearchInput.value = '';
+        loadBrowseDirectory(homeDir || '~');
+      }
+    });
+  }
+  if (btnBrowseRoot) {
+    btnBrowseRoot.addEventListener('click', () => {
+      if (isBrowseMode) {
+        if (pickerSearchInput) pickerSearchInput.value = '';
+        loadBrowseDirectory('/');
+      }
+    });
+  }
+  if (btnBrowseHidden) {
+    btnBrowseHidden.addEventListener('click', () => {
+      if (isBrowseMode) {
+        browseShowHidden = !browseShowHidden;
+        loadBrowseDirectory(browseState.path || homeDir || '/');
+      }
+    });
+  }
+
   pickerSearchInput.addEventListener('input', () => {
+    browseFocusedPath = '';
     renderFolderList();
   });
 
   pickerSearchInput.addEventListener('keydown', (e) => {
     const items = Array.from(pickerFolderList.querySelectorAll('.picker-item'));
+
+    if (isBrowseMode) {
+      const currentIdx = items.findIndex((el) => el.dataset.folderPath === browseFocusedPath);
+
+      if (e.key === 'ArrowDown' && items.length > 0) {
+        e.preventDefault();
+        const nextIdx = currentIdx < items.length - 1 ? currentIdx + 1 : 0;
+        browseFocusedPath = items[nextIdx].dataset.folderPath;
+        renderBrowseFolderList();
+      } else if (e.key === 'ArrowUp' && items.length > 0) {
+        e.preventDefault();
+        const prevIdx = currentIdx > 0 ? currentIdx - 1 : items.length - 1;
+        browseFocusedPath = items[prevIdx].dataset.folderPath;
+        renderBrowseFolderList();
+      } else if (e.key === 'Enter') {
+        const query = (pickerSearchInput.value || '').trim();
+        const targetItem = currentIdx >= 0 ? items[currentIdx] : (query && items.length > 0 ? items[0] : null);
+        if (targetItem) {
+          e.preventDefault();
+          pickerSearchInput.value = '';
+          loadBrowseDirectory(targetItem.dataset.folderPath);
+        }
+      }
+      return;
+    }
+
     if (items.length === 0) {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -575,8 +898,8 @@ export function initModal() {
     let cwd = (selectedCwd || newSessionCwdInput.value || '').trim();
     const query = (pickerSearchInput.value || '').trim();
 
-    // If search is active:
-    if (query) {
+    // If search is active in allowed-roots mode:
+    if (!isBrowseMode && query) {
       const items = Array.from(pickerFolderList.querySelectorAll('.picker-item'));
       if (items.length === 0) {
         showToast(`No folders match "${query}".`, 'warning');
@@ -606,13 +929,33 @@ export function initModal() {
       return;
     }
 
+    const requiresPassword = isPathOutsideHome(cwd);
+    const password = newSessionPasswordInput ? newSessionPasswordInput.value : '';
+    if (requiresPassword && !password) {
+      showToast('Please enter your user password for directories outside ~.', 'warning');
+      if (newSessionPasswordInput) newSessionPasswordInput.focus();
+      return;
+    }
+
+    const origBtnText = btnSubmitNewSession ? btnSubmitNewSession.textContent : 'Create & Attach';
+    if (btnSubmitNewSession) {
+      btnSubmitNewSession.disabled = true;
+      btnSubmitNewSession.textContent = requiresPassword ? 'Verifying...' : 'Creating...';
+    }
+
     try {
+      const payload = { name, cwd, command };
+      if (requiresPassword) {
+        payload.password = password;
+      }
+
       const data = await safeFetchJson('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, cwd, command })
+        body: JSON.stringify(payload)
       });
 
+      if (newSessionPasswordInput) newSessionPasswordInput.value = '';
       closeModal();
       loadRecentSessions();
       showToast(`Created session '${data.name || name}'`, 'success');
@@ -620,6 +963,15 @@ export function initModal() {
       switchToSession(data.name || name);
     } catch (err) {
       showToast(`Error: ${err.message}`, 'error');
+      if (requiresPassword && newSessionPasswordInput) {
+        newSessionPasswordInput.select();
+        newSessionPasswordInput.focus();
+      }
+    } finally {
+      if (btnSubmitNewSession) {
+        btnSubmitNewSession.disabled = false;
+        btnSubmitNewSession.textContent = origBtnText;
+      }
     }
   });
 }
