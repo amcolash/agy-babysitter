@@ -172,6 +172,7 @@ export function createSession({ name = config.DEFAULT_SESSION, cwd, command } = 
   }
 
   if (hasSession(sessionName)) {
+    addRecentSession({ name: sessionName, cwd: targetCwd, command: targetCommand });
     applyTmuxGlobalOptions(sessionName);
     return { name: sessionName, cwd: targetCwd, created: false };
   }

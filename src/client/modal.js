@@ -32,6 +32,7 @@ const newSessionPasswordInput = document.getElementById('new-session-password');
 const btnSubmitNewSession = document.getElementById('btn-submit-new-session');
 
 let allowedRoots = [];
+let trackedFolders = [];
 let activeRootIndex = 0;
 let selectedCwd = '';
 let defaultCwd = '';
@@ -228,6 +229,7 @@ export async function loadAllowedDirectories(recentList = null) {
   try {
     const data = await safeFetchJson('/api/directories');
     allowedRoots = data.roots || [];
+    trackedFolders = data.trackedFolders || [];
 
     const allFolders = allowedRoots.flatMap((r) => r.folders || []);
     const latest = getLatestDirectory(recentList);
@@ -398,16 +400,38 @@ function fuzzyScore(query, text) {
   return 0;
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function getAllFolders() {
   const list = [];
+  const seenPaths = new Set();
   allowedRoots.forEach((root, rootIdx) => {
     (root.folders || []).forEach((folder) => {
+      if (seenPaths.has(folder.path)) return;
+      seenPaths.add(folder.path);
       list.push({
         ...folder,
         rootName: root.name,
         rootPath: root.path,
         rootIndex: rootIdx
       });
+    });
+  });
+  trackedFolders.forEach((folder) => {
+    if (!folder.path || seenPaths.has(folder.path)) return;
+    seenPaths.add(folder.path);
+    list.push({
+      ...folder,
+      rootName: folder.parentDisplayPath || '',
+      rootPath: '',
+      rootIndex: -1,
+      isTracked: true
     });
   });
   return list;
@@ -643,7 +667,7 @@ function renderFolderList() {
 
   pickerFolderList.innerHTML = '';
 
-  if (!activeRoot && allowedRoots.length === 0) {
+  if (!query && !activeRoot && allowedRoots.length === 0) {
     pickerFolderList.innerHTML = '<div class="picker-empty text-xs text-doom-fg-dark p-3 text-center">No allowed directories found</div>';
     return;
   }
@@ -726,12 +750,12 @@ function renderFolderList() {
 
     const checkIcon = isSelected ? '<span class="picker-check ml-auto text-xs text-doom-blue font-bold">✓</span>' : '';
     const rootBadge = query && folder.rootName
-      ? `<span class="text-[10px] text-doom-fg-dark font-mono shrink-0 bg-doom-bg-dark border border-doom-border px-1.5 py-0.5 rounded ml-auto">${folder.rootName}</span>`
+      ? `<span class="text-[10px] text-doom-fg-dark font-mono shrink-0 max-w-[50%] truncate bg-doom-bg-dark border border-doom-border px-1.5 py-0.5 rounded ml-auto" title="${escapeHtml(folder.displayPath || folder.path)}">${escapeHtml(folder.rootName)}</span>`
       : '';
 
     item.innerHTML = `
       <span class="picker-item-icon">📁</span>
-      <span class="picker-item-name font-medium truncate">${folder.name}</span>
+      <span class="picker-item-name font-medium truncate" title="${escapeHtml(folder.displayPath || folder.path)}">${escapeHtml(folder.name)}</span>
       ${rootBadge}
       ${checkIcon}
     `;

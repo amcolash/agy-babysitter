@@ -7,7 +7,6 @@ const CONFIG_DIR = process.env.XDG_CONFIG_HOME
   ? path.join(process.env.XDG_CONFIG_HOME, 'agy-babysitter')
   : path.join(os.homedir(), '.config', 'agy-babysitter');
 const RECENT_FILE = path.join(CONFIG_DIR, 'recent-sessions.json');
-const MAX_RECENT_COUNT = 10;
 
 /**
  * Load recent sessions from JSON file
@@ -95,9 +94,8 @@ export function addRecentSession(entryOrName, maybeCwd, maybeCommand, bump = tru
     filtered.unshift(newEntry);
   }
 
-  const trimmed = filtered.slice(0, MAX_RECENT_COUNT);
-  saveRecentSessions(trimmed);
-  return trimmed;
+  saveRecentSessions(filtered);
+  return filtered;
 }
 
 /**
@@ -130,6 +128,38 @@ export function getRecentSessions(limit = 5) {
 }
 
 /**
+ * Get all long-term tracked folders that still exist on disk
+ * @returns {Array<{name: string, path: string, displayPath: string, parentDisplayPath: string, lastUsed: number, command: string}>}
+ */
+export function getTrackedFolders() {
+  const list = loadRecentSessions();
+  const seenCwds = new Set();
+  const folders = [];
+
+  for (const item of list) {
+    if (!item.cwd || seenCwds.has(item.cwd)) continue;
+    try {
+      if (fs.statSync(item.cwd).isDirectory()) {
+        seenCwds.add(item.cwd);
+        const parentDir = path.dirname(item.cwd);
+        folders.push({
+          name: path.basename(item.cwd) || '/',
+          path: item.cwd,
+          displayPath: formatDisplayPath(item.cwd),
+          parentDisplayPath: parentDir !== item.cwd ? formatDisplayPath(parentDir) : '',
+          lastUsed: item.lastUsed || 0,
+          command: item.command || ''
+        });
+      }
+    } catch {
+      // Ignore missing or inaccessible directories
+    }
+  }
+
+  return folders;
+}
+
+/**
  * Rename a session in recent sessions history
  * @param {string} oldName
  * @param {string} newName
@@ -156,5 +186,6 @@ export default {
   saveRecentSessions,
   addRecentSession,
   getRecentSessions,
+  getTrackedFolders,
   renameRecentSession
 };

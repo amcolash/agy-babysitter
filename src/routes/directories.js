@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import config, { resolveTilde, formatDisplayPath } from '../config.js';
+import { getTrackedFolders } from '../recentSessions.js';
 
 const router = express.Router();
 
@@ -180,6 +181,7 @@ router.get('/directories', async (req, res) => {
 
     res.json({
       roots,
+      trackedFolders: getTrackedFolders(),
       defaultCwd: config.DEFAULT_CWD
     });
   } catch (err) {
