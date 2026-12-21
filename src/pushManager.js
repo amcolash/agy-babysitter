@@ -69,6 +69,10 @@ export function addSubscription(subscription) {
     subscriptions.push(subscription);
   }
   savePushState();
+  try {
+    const u = new URL(subscription.endpoint);
+    console.log(`[Push] Subscribed ${u.host} (...${subscription.endpoint.slice(-12)}) [total: ${subscriptions.length}]`);
+  } catch (e) {}
   return true;
 }
 
@@ -100,7 +104,10 @@ export async function sendPushNotification(payload, { bypassThrottle = false, ta
     ? subscriptions.filter((s) => s.endpoint === targetEndpoint)
     : subscriptions;
 
-  if (targets.length === 0) return { sent: 0 };
+  if (targets.length === 0) {
+    console.log('[Push] No matching push subscriptions for send');
+    return { sent: 0 };
+  }
 
   const body = JSON.stringify(payload);
   let sent = 0;
@@ -113,10 +120,11 @@ export async function sendPushNotification(payload, { bypassThrottle = false, ta
         sent += 1;
       } catch (err) {
         if (err.statusCode === 404 || err.statusCode === 410) {
+          console.warn(`[Push] Removing expired subscription (${err.statusCode}) ...${sub.endpoint.slice(-12)}: ${err.body || err.message}`);
           subscriptions = subscriptions.filter((s) => s.endpoint !== sub.endpoint);
           removed = true;
         } else {
-          console.error('[Push] Failed to send notification:', err.statusCode || err.message);
+          console.error('[Push] Failed to send notification:', err.statusCode || err.message, err.body || '');
         }
       }
     })
@@ -126,5 +134,6 @@ export async function sendPushNotification(payload, { bypassThrottle = false, ta
     savePushState();
   }
 
-  return { sent };
+  console.log(`[Push] Sent ${sent}/${targets.length} notification(s) for '${payload.session || 'test'}'`);
+  return { sent, removed };
 }

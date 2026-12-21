@@ -118,11 +118,13 @@ export function setupWebSocketServer(server) {
         return false;
       }
 
-      // If already attached to this session, simply resize if requested
+      // If already attached to this session, simply resize if requested and visible
       if (ptyProcess && currentAttachedSession === sessionName) {
-        try {
-          ptyProcess.resize(Math.max(20, cols), Math.max(5, rows));
-        } catch (e) {}
+        if (ws.isVisible !== false) {
+          try {
+            ptyProcess.resize(Math.max(20, cols), Math.max(5, rows));
+          } catch (e) {}
+        }
         return true;
       }
 
@@ -241,13 +243,16 @@ export function setupWebSocketServer(server) {
           } else if (payload.type === 'resize' && payload.cols && payload.rows) {
             cols = Math.max(20, payload.cols);
             rows = Math.max(5, payload.rows);
-            if (ptyProcess) {
+            if (ptyProcess && ws.isVisible !== false) {
               try {
                 ptyProcess.resize(cols, rows);
               } catch (e) {}
             }
             return;
           } else if (payload.type === 'input' && payload.data !== undefined) {
+            if (ws.clientId) {
+              setLastActiveClient(ws.clientId, ws.pushEndpoint || null);
+            }
             const activeSes = payload.session || currentAttachedSession || ws.sessionName;
             if (activeSes) {
               const isEnter = payload.data.includes('\r') || payload.data.includes('\n');
@@ -264,6 +269,9 @@ export function setupWebSocketServer(server) {
             safePtyWrite(payload.data);
             return;
           } else if (payload.type === 'action') {
+            if (ws.clientId) {
+              setLastActiveClient(ws.clientId, ws.pushEndpoint || null);
+            }
             const activeSes = payload.session || currentAttachedSession || ws.sessionName;
             if (activeSes) {
               markTurnStarted(activeSes);
@@ -289,6 +297,9 @@ export function setupWebSocketServer(server) {
             }
             return;
           } else if (payload.type === 'permission_response') {
+            if (ws.clientId) {
+              setLastActiveClient(ws.clientId, ws.pushEndpoint || null);
+            }
             const activeSes = payload.session || currentAttachedSession || ws.sessionName;
             if (activeSes) {
               markTurnStarted(activeSes);
@@ -328,12 +339,25 @@ export function setupWebSocketServer(server) {
             }
             return;
           } else if (payload.type === 'clear_notification') {
+            if (ws.clientId) {
+              setLastActiveClient(ws.clientId, ws.pushEndpoint || null);
+            }
             clearNotification(payload.session || currentAttachedSession);
             return;
           } else if (payload.type === 'client_visibility') {
+            const wasHidden = ws.isVisible === false;
             ws.isVisible = Boolean(payload.visible);
-            if (ws.isVisible && payload.clientId) {
-              setLastActiveClient(payload.clientId, payload.pushEndpoint || null);
+            if (payload.clientId) {
+              ws.clientId = payload.clientId;
+              ws.pushEndpoint = payload.pushEndpoint || null;
+            }
+            if (ws.isVisible && ws.clientId) {
+              setLastActiveClient(ws.clientId, ws.pushEndpoint);
+              if (wasHidden && ptyProcess) {
+                try {
+                  ptyProcess.resize(Math.max(20, cols), Math.max(5, rows));
+                } catch (e) {}
+              }
             }
             return;
           }

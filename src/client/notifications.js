@@ -373,12 +373,13 @@ export async function subscribeToPushNotifications() {
   const { publicKey } = await res.json();
 
   let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey)
-    });
+  if (subscription) {
+    await subscription.unsubscribe().catch(() => {});
   }
+  subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey)
+  });
 
   const subRes = await authFetch(apiUrl('/api/push/subscribe'), {
     method: 'POST',

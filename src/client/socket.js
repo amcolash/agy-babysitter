@@ -661,6 +661,14 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushMan
   navigator.serviceWorker.ready.then((reg) => {
     reg.pushManager.getSubscription().then((sub) => {
       cachedPushEndpoint = sub?.endpoint || null;
+      if (sub) {
+        // Re-sync existing subscription with server so push.json cannot drift out of sync
+        authFetch(apiUrl('/api/push/subscribe'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub })
+        }).catch(() => {});
+      }
       sendClientVisibility();
     }).catch(() => {});
   }).catch(() => {});
@@ -684,6 +692,12 @@ export function sendClientVisibility() {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
+    sendClientVisibility();
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => {
     sendClientVisibility();
   });
 }

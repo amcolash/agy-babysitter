@@ -587,10 +587,15 @@ let lastActiveClient = {
 
 export function setLastActiveClient(clientId, pushEndpoint = null) {
   if (clientId) {
+    const nextEndpoint = pushEndpoint || null;
+    const changed = lastActiveClient.clientId !== clientId || lastActiveClient.pushEndpoint !== nextEndpoint;
     lastActiveClient = {
       clientId,
-      pushEndpoint: pushEndpoint || null
+      pushEndpoint: nextEndpoint
     };
+    if (changed) {
+      console.log(`[ActiveClient] Switched to ${clientId} (push: ${nextEndpoint ? 'yes' : 'no'})`);
+    }
   }
 }
 
@@ -616,18 +621,23 @@ export function broadcastSessionNotification(session, state, prompt = null) {
     }
   });
 
-  if ((lastActiveClient.pushEndpoint || !anyClientVisible) && (state === 'input' || state === 'settled')) {
-    const body = state === 'input' ? 'Session awaiting input' : 'Turn completed';
-    sendPushNotification(
-      {
-        title: `agy: ${session}`,
-        body,
-        session,
-        state,
-        tag: `agy-${session}`
-      },
-      { targetEndpoint: lastActiveClient.pushEndpoint || null }
-    ).catch(() => {});
+  if (state === 'input' || state === 'settled') {
+    if (lastActiveClient.pushEndpoint || !anyClientVisible) {
+      const body = state === 'input' ? 'Session awaiting input' : 'Turn completed';
+      console.log(`[Push] Triggering '${state}' for '${session}' (target: ${lastActiveClient.pushEndpoint ? 'lastActive' : 'all'}, anyClientVisible: ${anyClientVisible})`);
+      sendPushNotification(
+        {
+          title: `agy: ${session}`,
+          body,
+          session,
+          state,
+          tag: `agy-${session}`
+        },
+        { targetEndpoint: lastActiveClient.pushEndpoint || null }
+      ).catch(() => {});
+    } else {
+      console.log(`[Push] Skipped '${state}' for '${session}' (anyClientVisible: ${anyClientVisible}, lastActivePush: no)`);
+    }
   }
 }
 

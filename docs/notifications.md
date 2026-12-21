@@ -21,8 +21,9 @@ To avoid dinging your phone while you're at your laptop (or dinging your laptop 
 2. **Visibility Reporting**: `sendClientVisibility()` sends `{ type: 'client_visibility', visible, clientId, pushEndpoint }` over WebSocket on:
    - `socket.onopen` (including reconnects)
    - `document.visibilitychange`
+   - `window` `focus`
    - Push subscription changes
-3. **Server Tracking**: [`src/websocket.js`](../src/websocket.js) calls `setLastActiveClient(clientId, pushEndpoint)` in [`src/sessionMonitor.js`](../src/sessionMonitor.js) whenever a client reports `visible: true`.
+3. **Server Tracking**: [`src/websocket.js`](../src/websocket.js) calls `setLastActiveClient(clientId, pushEndpoint)` in [`src/sessionMonitor.js`](../src/sessionMonitor.js) whenever a client reports `visible: true`, and refreshes it on active user messages (`input`, `action`, `permission_response`, `clear_notification`).
 4. **Targeted Delivery**: In `broadcastSessionNotification(session, state)`:
    - `targetClientId` is included in the `session_notification` WebSocket payload.
    - [`src/client/notifications.js`](../src/client/notifications.js) only plays the audio chime and shows a browser notification if `!targetClientId || targetClientId === getClientId()`.

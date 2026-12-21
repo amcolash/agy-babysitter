@@ -12,16 +12,16 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Skip push notification if the webapp is currently visible in any window
+      // Skip push notification if the webapp is currently visible in any window (unless it's a test push)
       const isVisible = clientList.some((client) => client.visibilityState === 'visible');
-      if (isVisible) {
+      if (isVisible && data.state !== 'test') {
         return;
       }
 
       return self.registration.showNotification(data.title || 'agy', {
         body: data.body || '',
         icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        badge: '/badge-96.png',
         tag: data.tag || 'agy-notif',
         renotify: true,
         data: {

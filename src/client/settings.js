@@ -276,7 +276,14 @@ export function initSettings() {
   if (btnTestPush) {
     btnTestPush.addEventListener('click', async () => {
       try {
-        await sendTestPushNotification();
+        const result = await sendTestPushNotification();
+        if (!result || !result.sent) {
+          const msg = result?.removed
+            ? 'Push subscription expired and was removed. Toggle Push off and back on.'
+            : 'Test push failed (0 subscriptions reached). Toggle Push off and back on.';
+          showToast(msg, 'error');
+          return;
+        }
         showToast('Test push sent! Minimize or background the app to see it.', 'info');
       } catch (err) {
         showToast(err.message || 'Failed to send test push.', 'error');
