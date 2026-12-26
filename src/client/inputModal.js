@@ -11,6 +11,34 @@ const btnClear = document.getElementById('btn-input-clear-text');
 let isOpen = false;
 let openedAt = 0;
 let isInputEnabled = false;
+let initialModalText = '';
+
+function writeTextToPrompt(rawText, { execute = false } = {}) {
+  // Always clear the current prompt line first (Ctrl+E then Ctrl+U: move to end and kill backward)
+  // so any existing uncommitted text at the prompt is replaced cleanly by the editor's content
+  const clearPrompt = '\x05\x15';
+
+  // Strip trailing newlines (since Enter is only sent explicitly when executing)
+  const text = (rawText || '').replace(/[\r\n]+$/, '');
+
+  if (text.length > 0) {
+    if (text.includes('\n')) {
+      // Multi-line text: clear prompt first, then paste safely with bracketed paste if supported
+      sendInput(clearPrompt);
+      pasteTextToTerminal(text, sendInput);
+      if (execute) {
+        // Send Enter outside bracketed paste so the shell executes the command
+        setTimeout(() => sendInput('\r'), 30);
+      }
+    } else {
+      // Single-line text: clear prompt, write text (and optionally execute Enter) atomically
+      sendInput(clearPrompt + text + (execute ? '\r' : ''));
+    }
+  } else {
+    // Empty text: clear prompt (and optionally execute Enter)
+    sendInput(clearPrompt + (execute ? '\r' : ''));
+  }
+}
 
 export function isInputModalEnabled() {
   return isInputEnabled;
@@ -19,7 +47,7 @@ export function isInputModalEnabled() {
 export function setInputModalEnabled(enabled) {
   isInputEnabled = Boolean(enabled);
   if (!isInputEnabled) {
-    closeInputModal();
+    closeInputModal({ syncOnClose: false });
   }
   if (textarea) {
     textarea.disabled = !isInputEnabled;
@@ -64,6 +92,7 @@ export function openInputModal(initialText = '') {
   }
 
   textarea.value = textToSet || '';
+  initialModalText = textarea.value;
   syncInputModalViewport();
   inputPopupOverlay.classList.remove('hidden');
 
@@ -81,9 +110,18 @@ export function openInputModal(initialText = '') {
   }, 250);
 }
 
-export function closeInputModal() {
+export function closeInputModal({ syncOnClose = true } = {}) {
   if (!inputPopupOverlay || !textarea) return;
+  const wasOpen = isOpen;
+  const currentText = textarea.value;
+  const baselineText = initialModalText;
   isOpen = false;
+  initialModalText = '';
+
+  if (wasOpen && syncOnClose && isInputEnabled && currentText !== baselineText) {
+    writeTextToPrompt(currentText, { execute: false });
+  }
+
   textarea.blur();
   inputPopupOverlay.classList.add('hidden');
 }
@@ -92,31 +130,10 @@ export function sendCurrentInput() {
   if (!isInputEnabled || !textarea) return;
   const rawText = textarea.value;
 
-  // Always clear the current prompt line first (Ctrl+E then Ctrl+U: move to end and kill backward)
-  // so any existing uncommitted text at the prompt is replaced cleanly by the editor's content
-  const clearPrompt = '\x05\x15';
-
-  // Strip trailing newlines (since Enter will be sent explicitly to execute)
-  const text = rawText.replace(/[\r\n]+$/, '');
-
-  if (text.length > 0) {
-    if (text.includes('\n')) {
-      // Multi-line text: clear prompt first, then paste safely with bracketed paste if supported
-      sendInput(clearPrompt);
-      pasteTextToTerminal(text, sendInput);
-      // Send Enter outside bracketed paste so the shell executes the command
-      setTimeout(() => sendInput('\r'), 30);
-    } else {
-      // Single-line text: clear prompt, write text, and execute Enter atomically
-      sendInput(clearPrompt + text + '\r');
-    }
-  } else {
-    // Empty text: clear prompt and execute Enter
-    sendInput(clearPrompt + '\r');
-  }
+  writeTextToPrompt(rawText, { execute: true });
 
   textarea.value = '';
-  closeInputModal();
+  closeInputModal({ syncOnClose: false });
 }
 
 export function initInputModal() {
