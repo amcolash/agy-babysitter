@@ -1,0 +1,28 @@
+[1m[34m  ⎿  [0m[37mExited /tasks command[39m
+
+[90m──────────────────────────────────────────────
+[94m>[39m
+[90m──────────────────────────────────────────────
+[1m[37m└ Models & Quota[0m
+
+  Account: [user@example.test[39m
+
+[1mGEMINI MODELS[0m
+  [2mModels within this group: Gemini Neon,[0m
+  [2mGemini Carbon, Gemini Helium, Gemini[0m
+  [2mHydrogen, Orchestrator (Neon), Orchestrator[0m
+  [2m(Carbon)[0m
+
+  [1mWeekly Limit Remaining[0m
+    [[32m████████████████████████████████[2m[39m░░[0m][2m 93.43
+[0m    [32mRefreshes in 1d 22h 19m[39m
+
+  [1mFive Hour Limit Remaining[0m
+    [[32m██████████████████████████[2m[39m░░░░░░░░[0m][2m 76.37
+[0m    [32mRefreshes in 1h 38m[39m
+[2m  (1–13 of 43 lines)[0m
+
+  [1m[94m↑/↓[0m[90m Scroll · [1m[94mpgup/pgdown[0m[90m Page[39m
+  [1m[94mctrl+end[0m[90m Bottom · [1m[94mctrl+home[0m[90m Top · [1m[94mesc[0m[90m Close[39m
+Context: [32m0%[39m [2m│[0m Daily Left [32m●●●●●●●[39m  [32m492.31%[39m [2m│[0m [36mag
+[39mQuota 5h [32m●[2m○○○○○○[0m  [32m23.63%[39m [2m⟳[0m in 1h 38m [2m│[0m Quota 7

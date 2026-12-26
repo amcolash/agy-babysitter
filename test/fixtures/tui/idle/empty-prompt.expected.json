@@ -1,0 +1,18 @@
+{
+  "flags": {
+    "inputEmpty": true,
+    "hasActivePromptAtBottom": true,
+    "thinking": false,
+    "awaitingConfirmation": false,
+    "quotaOpen": false,
+    "tasksOpen": false,
+    "taskOutputOpen": false,
+    "resumeOpen": false,
+    "modelOpen": false
+  },
+  "statusBar": {
+    "workspace": "agy-babysitter",
+    "model": "Gemini Neon",
+    "thinkingLevel": "High"
+  }
+}

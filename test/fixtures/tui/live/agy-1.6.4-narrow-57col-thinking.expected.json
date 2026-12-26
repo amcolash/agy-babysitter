@@ -1,0 +1,18 @@
+{
+  "flags": {
+    "inputEmpty": true,
+    "hasActivePromptAtBottom": true,
+    "thinking": true,
+    "awaitingConfirmation": false,
+    "quotaOpen": false,
+    "tasksOpen": false,
+    "taskOutputOpen": false,
+    "resumeOpen": false,
+    "modelOpen": false
+  },
+  "statusBar": {
+    "workspace": "",
+    "model": "",
+    "thinkingLevel": ""
+  }
+}

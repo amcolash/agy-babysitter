@@ -1,0 +1,32 @@
+{
+  "flags": {
+    "hasActivePromptAtBottom": false,
+    "awaitingConfirmation": false,
+    "quotaOpen": true,
+    "tasksOpen": false,
+    "taskOutputOpen": false,
+    "resumeOpen": false,
+    "modelOpen": false
+  },
+  "quota": {
+    "account": "user@example.test",
+    "items": [
+      {
+        "label": "Weekly Limit Remaining",
+        "group": "GEMINI MODELS",
+        "groupModels": "Gemini Neon, Gemini Helium",
+        "percentage": 62.6,
+        "isUsed": false,
+        "resetText": "Refreshes in 3d 13h 24m"
+      },
+      {
+        "label": "5-Hour Limit Remaining",
+        "group": "GEMINI MODELS",
+        "groupModels": "Gemini Neon, Gemini Helium",
+        "percentage": 89.78,
+        "isUsed": false,
+        "resetText": "Refreshes in 3h 15m"
+      }
+    ]
+  }
+}

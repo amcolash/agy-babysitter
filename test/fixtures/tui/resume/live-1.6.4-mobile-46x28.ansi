@@ -1,0 +1,28 @@
+
+[1m[34m> /model[0m
+[1m[34m  ⎿  [0m[37mExited /model command[39m
+
+[90m──────────────────────────────────────────────
+[94m>[39m
+[90m──────────────────────────────────────────────
+[39m   [1;4m[94mCLI[0m    [90mOther[39m [90m  (tab to cycle)[39m
+
+[1m  Conversations[0m
+[2m  Type to search conversations...[0m
+[94m> Analyze TUI parsing brittleness [3m   206 steps
+[0m  Add local and online connection…[2m    53 steps
+[0m  Blend ocean foam with sand      [2m    23 steps
+[0m  Fix Escalation Montage Trailer …[2m    59 steps
+[0m  Fix override light color env bug[2m   122 steps
+[0m  Check remaining demo tasks      [2m    10 steps
+[0m  Playtest Preparation Priorities [2m    11 steps
+[0m  Update Trailer Track Music      [2m   344 steps
+[0m  Git Tag Description Support     [2m    10 steps
+[0m  Track Selection And Logic Docum…[2m   167 steps
+[0m[90m  [1-10 of 481 items][39m
+
+[1mKeyboard: [0m[94menter[39m [90mSelect[39m  [94mf2[39m [90mRename[39m  [94mf4[39m [90mDelete[39m
+  [94mtab[39m [90mSwitch Tab[39m  [94mesc[39m [90mGo back / Clear search[39m
+
+Context: [32m0%[39m [2m│[0m Daily Left [32m●●●●●●●[39m  [32m492.31%[39m [2m│[0m [36mag
+[39mQuota 5h [32m●[2m○○○○○○[0m  [32m23.63%[39m [2m⟳[0m in 1h 38m [2m│[0m Quota 7

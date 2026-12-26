@@ -1,0 +1,28 @@
+
+[1m[34m> /tasks[0m
+[1m[34m  ⎿  [0m[37mExited /tasks command[39m
+
+[90m──────────────────────────────────────────────
+[94m>[39m
+[90m──────────────────────────────────────────────
+[1m[39mSwitch Model[0m
+
+  Search: [7m [0m
+          [90m────────────────────[39m
+
+  Gemini Neon
+  Gemini Carbon
+[94m> Gemini Helium    [2m[39m (current)[0m
+  Gemini Hydrogen
+  Orchestrator
+  Claude Opus 5.5
+  Claude Sonnet 5.5
+
+  Effort  [94m◂[39m [33m    ●━━━━━━━━◉[2m[39m────────○────────○[0m
+            [2m   low   [0;1m[33m medium  [0;2m  high     xhigh
+
+[0;1mKeyboard: [0m[94m↑/↓[39m [90mNavigate[39m  [94m←/→[39m [90mEffort[39m
+  [94menter[39m [90mSelect[39m  [94mesc[39m [90mGo Back[39m
+
+Context: [32m0%[39m [2m│[0m Daily Left [32m●●●●●●●[39m  [32m492.31%[39m [2m│[0m [36mag
+[39mQuota 5h [32m●[2m○○○○○○[0m  [32m23.63%[39m [2m⟳[0m in 1h 38m [2m│[0m Quota 7

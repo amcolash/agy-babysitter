@@ -1,0 +1,17 @@
+{
+  "capturedAt": "2026-12-26T20:54:25.419Z",
+  "agyVersion": "1.6.4",
+  "pane": {
+    "width": 57,
+    "height": 54,
+    "cursorX": 2,
+    "cursorY": 50,
+    "inMode": false,
+    "alternateOn": false,
+    "command": "agy"
+  },
+  "source": "live",
+  "redacted": true,
+  "scrollbackLines": 0,
+  "notes": "Live read-only capture from agy 1.6.4 desktop pane"
+}

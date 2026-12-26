@@ -1,0 +1,19 @@
+{
+  "flags": {
+    "hasActivePromptAtBottom": false,
+    "awaitingConfirmation": false,
+    "quotaOpen": false,
+    "tasksOpen": true,
+    "taskOutputOpen": false,
+    "resumeOpen": false,
+    "modelOpen": false
+  },
+  "tasks": {
+    "selectedIndex": 0,
+    "emptyMessage": "",
+    "tasks": [
+      { "index": 0, "status": "running", "elapsed": "14s", "selected": true },
+      { "index": 1, "status": "completed", "elapsed": "2s", "selected": false }
+    ]
+  }
+}

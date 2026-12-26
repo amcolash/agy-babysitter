@@ -1,0 +1,34 @@
+{
+  "flags": {
+    "hasActivePromptAtBottom": false,
+    "awaitingConfirmation": false,
+    "quotaOpen": false,
+    "tasksOpen": false,
+    "taskOutputOpen": false,
+    "resumeOpen": true,
+    "modelOpen": false
+  },
+  "resume": {
+    "selectedIndex": 0,
+    "pageInfo": { "start": 1, "end": 2, "total": 42 },
+    "emptyMessage": "",
+    "sessions": [
+      {
+        "index": 0,
+        "title": "Harden TUI parsing suite…",
+        "workspace": "agy-babysitter",
+        "steps": "42 steps",
+        "timestamp": "5m ago",
+        "selected": true
+      },
+      {
+        "index": 1,
+        "title": "Smooth Chase Camera Accelerat…",
+        "workspace": "drag-race",
+        "steps": "781 steps",
+        "timestamp": "1d ago",
+        "selected": false
+      }
+    ]
+  }
+}

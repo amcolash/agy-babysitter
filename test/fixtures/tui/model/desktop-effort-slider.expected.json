@@ -1,0 +1,21 @@
+{
+  "flags": {
+    "hasActivePromptAtBottom": false,
+    "awaitingConfirmation": false,
+    "quotaOpen": false,
+    "tasksOpen": false,
+    "taskOutputOpen": false,
+    "resumeOpen": false,
+    "modelOpen": true
+  },
+  "model": {
+    "selectedIndex": 0,
+    "thinkingControlMode": "arrows",
+    "thinkingOptions": ["Low", "Medium", "High", "Xhigh"],
+    "activeThinkingLevel": "Medium",
+    "models": [
+      { "index": 0, "title": "Gemini Neon", "isCurrent": true, "selected": true },
+      { "index": 1, "title": "Gemini Helium", "isCurrent": false, "selected": false }
+    ]
+  }
+}

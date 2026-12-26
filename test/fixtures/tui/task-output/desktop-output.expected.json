@@ -1,0 +1,16 @@
+{
+  "flags": {
+    "hasActivePromptAtBottom": false,
+    "quotaOpen": false,
+    "tasksOpen": false,
+    "taskOutputOpen": true,
+    "resumeOpen": false,
+    "modelOpen": false
+  },
+  "taskOutput": {
+    "rangeStart": 1,
+    "rangeEnd": 5,
+    "totalLines": 5,
+    "lineCount": 5
+  }
+}

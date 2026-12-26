@@ -1,0 +1,36 @@
+  [38;5;75m▄[38;5;79m[48;5;75m▀[38;5;75m[49m▀[39m      [38;5;69m▀[48;5;69m▀[49m▄[39m
+
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[94m>[39m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[1m[37m└ Models & Quota[0m
+
+  Account: [user@example.test[39m
+
+[1mGEMINI MODELS[0m
+  [2mModels within this group: Gemini Neon, Gemini Carbon, Gemini Helium, Gemini[0m
+  [2mHydrogen, Orchestrator (Neon), Orchestrator (Carbon)[0m
+
+  [1mWeekly Limit Remaining[0m
+    [[32m███████████████████████████████████████████████[2m[39m░░░[0m][2m 93.43%[0m
+    [32mRefreshes in 1d 22h 20m[39m
+
+  [1mFive Hour Limit Remaining[0m
+    [[32m██████████████████████████████████████[2m[39m░░░░░░░░░░░░[0m][2m 76.37%[0m
+    [32mRefreshes in 1h 38m[39m
+
+
+[1mCLAUDE AND GPT MODELS[0m
+  [2mModels within this group: Claude Opus 5.5, Claude Sonnet 5.5[0m
+
+  [1mWeekly Limit Remaining[0m
+    [[32m██████████████████████████████████████████████████[39m][2m 100.00%[0m
+    [32mQuota available[39m
+
+  [1mFive Hour Limit Remaining[0m
+    [[32m██████████████████████████████████████████████████[39m][2m 100.00%[0m
+[2m  (1–22 of 35 lines)[0m
+
+  [1m[94m↑/↓[0m[90m Scroll · [1m[94mpgup/pgdown[0m[90m Page · [1m[94mctrl+end[0m[90m Bottom · [1m[94mctrl+home[0m[90m Top · [1m[94mesc[0m[90m Close[39m
+Context: [32m0%[39m [2m│[0m Daily Left [32m●●●●●●●[39m  [32m492.31%[39m [2m│[0m [36magy-babysitter[39m [32m(main[31m*[32m)[39m [2m│[0m [34mGemini Helium (Medium)[39m
+Quota 5h [32m●[2m○○○○○○[0m  [32m23.63%[39m [2m⟳[0m in 1h 38m [2m│[0m Quota 7d [2m[32m○○○○○○○[0m  [32m6.57%[39m [2m⟳[0m in 1d 22h

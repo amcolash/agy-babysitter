@@ -1,0 +1,17 @@
+{
+  "capturedAt": "2026-12-26T22:28:05.462Z",
+  "agyVersion": "1.6.4",
+  "pane": {
+    "width": 120,
+    "height": 36,
+    "cursorX": 15,
+    "cursorY": 15,
+    "inMode": false,
+    "alternateOn": false,
+    "command": "agy"
+  },
+  "source": "live",
+  "redacted": true,
+  "scrollbackLines": 0,
+  "notes": "Auto-captured agy 1.6.4 /resume at 120x36 (state=idle_prompt)"
+}

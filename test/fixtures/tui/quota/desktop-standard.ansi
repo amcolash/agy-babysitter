@@ -1,0 +1,16 @@
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Models & Quota                                                               │
+│ Account: user@example.test                                                   │
+│                                                                              │
+│ GEMINI MODELS                                                                │
+│   Models within this group: Gemini Neon, Gemini Helium                       │
+│   Weekly Limit Remaining                                                     │
+│     [████████████░░░░░░░░] 62.60%                                            │
+│     Refreshes in 3d 13h 24m                                                  │
+│   5-Hour Limit Remaining                                                     │
+│     [██████████████████░░] 89.78%                                            │
+│     Refreshes in 3h 15m                                                      │
+│                                                                              │
+│ Esc to close                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Context: 18% │ Daily Left ●●●●●●●  127.96% │ agy-babysitter (main) │ Gemini Neon (High)

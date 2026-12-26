@@ -1,0 +1,28 @@
+{
+  "flags": {
+    "inputEmpty": false,
+    "hasActivePromptAtBottom": false,
+    "thinking": false,
+    "awaitingConfirmation": true,
+    "quotaOpen": false,
+    "tasksOpen": false,
+    "taskOutputOpen": false,
+    "resumeOpen": false,
+    "modelOpen": false
+  },
+  "statusBar": {
+    "workspace": "agy-babysitter",
+    "model": "Gemini Neon",
+    "thinkingLevel": "High"
+  },
+  "prompt": {
+    "kind": "numbered",
+    "title": "Run this command?",
+    "options": [
+      { "number": 1, "label": "Yes, run command", "selected": true, "variant": "approve", "isCustomInput": false, "key": "1" },
+      { "number": 2, "label": "Yes, allow for this session", "selected": false, "variant": "always", "isCustomInput": false, "key": "2" },
+      { "number": 3, "label": "No, cancel", "selected": false, "variant": "deny", "isCustomInput": false, "key": "3" },
+      { "number": 4, "label": "Tell Antigravity what to do instead", "selected": false, "variant": "custom", "isCustomInput": true, "key": "4" }
+    ]
+  }
+}
