@@ -10,17 +10,17 @@
   [90mGemini Helium (Medium)[39m
   [90m~/Github/agy-babysitter[39m
 
-[1m[34m> /model[0m
-[1m[34m  ⎿  [0m[37mExited /model command[39m
+[1m[34m> /agents[0m
+[1m[34m  ⎿  [0m[37mExited /agents command[39m
 
-[1m[34m> /tasks[0m
-[1m[34m  ⎿  [0m[37mExited /tasks command[39m
+[1m[34m> /artifact[0m
+[1m[34m  ⎿  [0m[37mExited /artifact command[39m
 
 [90m──────────────────────────────────────────────
 [94m>[39m
 [90m──────────────────────────────────────────────
-[39mContext: [32m0%[39m [2m│[0m Daily Left [32m●●●●●●●[39m  [32m492.31%[39m [2m│[0m [36mag
-[39mQuota 5h [32m●[2m○○○○○○[0m  [32m23.63%[39m [2m⟳[0m in 1h 38m [2m│[0m Quota 7
+[39mContext: [32m0%[39m [2m│[0m Daily Left [32m●●●●●●●[39m  [32m468.69%[39m [2m│[0m [36mag
+[39mQuota 5h [33m●●[2m○○○○○[0m  [33m36.66%[39m [2m⟳[0m in 32m [2m│[0m Quota 7d [2m[32m○
 
 
 

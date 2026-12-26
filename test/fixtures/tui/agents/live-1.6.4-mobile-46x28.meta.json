@@ -1,0 +1,17 @@
+{
+  "capturedAt": "2026-12-26T23:34:09.214Z",
+  "agyVersion": "1.6.4",
+  "pane": {
+    "width": 46,
+    "height": 28,
+    "cursorX": 0,
+    "cursorY": 27,
+    "inMode": false,
+    "alternateOn": false,
+    "command": "agy"
+  },
+  "source": "live",
+  "redacted": true,
+  "scrollbackLines": 0,
+  "notes": "Auto-captured agy 1.6.4 /agents at 46x28 (state=overlay_agents)"
+}

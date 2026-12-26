@@ -251,7 +251,7 @@ export function classifyScreen(input) {
 
     // 5c. overlay_artifacts
     const artifactsTail = getScopedTail(35).join('\n');
-    const hasArtifactsHeader = /(?:^|\n)\s*[╭┌│]?\s*Artifacts\s*:?(?:\n|$)/im.test(artifactsTail);
+    const hasArtifactsHeader = /(?:^|\n)\s*[╭┌│]?\s*Artifacts(?:\s*\(\d+\))?\s*:?(?:\n|$)/im.test(artifactsTail);
     const hasArtifactsHint = /(?:p\s+preview|ctrl\+g\s+open\s+in\s+editor|No\s+artifacts\.?)/i.test(artifactsTail);
     if (hasArtifactsHeader && hasArtifactsHint) {
       return {

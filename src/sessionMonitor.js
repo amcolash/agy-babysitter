@@ -77,8 +77,27 @@ export function isPaneAwaitingConfirmation(paneContent) {
     /Context:\s*\d+%.*Daily Left/i.test(line) ||
     /^Quota\s+\d+[hd]/i.test(line) ||
     /Daily\s+Left\b/i.test(line);
-  const paneLines = plain
-    .split('\n')
+  const rawPlainLines = plain.split('\n');
+  let scopedLines = rawPlainLines;
+  // When an input box is rendered with content below it (e.g. a slash-command autocomplete
+  // dropdown for /clear, or an overlay below the input box), scope fallback prompt detection
+  // strictly to the lines below it so numbered lists in chat history cannot false-trigger.
+  const inputBox = screen.regions?.inputBox;
+  if (inputBox && Number.isInteger(inputBox.bottomDivider)) {
+    const statusStart = screen.regions?.statusBar ? screen.regions.statusBar.start : rawPlainLines.length;
+    const belowLines = [];
+    for (let i = inputBox.bottomDivider + 1; i < statusStart; i++) {
+      const l = rawPlainLines[i];
+      if (l && l.trim() && !isStatusLine(l)) {
+        belowLines.push(l);
+      }
+    }
+    if (belowLines.length > 0) {
+      scopedLines = belowLines;
+    }
+  }
+
+  const paneLines = scopedLines
     .filter((l) => !isStatusLine(l))
     .map(stripBoxEdge);
   const text = paneLines.join('\n');

@@ -45,6 +45,24 @@ test('isPaneAwaitingConfirmation rejects idle_prompt chat ending in numbered lis
   assert.equal(isPaneAwaitingConfirmation(idleChat), false);
 });
 
+test('isPaneAwaitingConfirmation ignores /clear slash-command dropdown below chat with numbered list', () => {
+  const clearDropdownPane = [
+    'Here is what I updated:',
+    '  1. Fixed the parser bug in foo.js',
+    '  2. Added a regression test',
+    '',
+    DIVIDER,
+    '> /clear',
+    DIVIDER,
+    '> /clear  Clear conversation and start a new one',
+    '',
+    '  ↑/↓ Navigate · enter Select · tab Complete',
+    STATUS_BAR
+  ].join('\n');
+  assert.equal(isPaneAwaitingConfirmation(clearDropdownPane), false);
+  assert.equal(parsePanePrompt(clearDropdownPane), null);
+});
+
 test('isPaneAwaitingConfirmation rejects all TUI overlays (TUI-17)', () => {
   const quotaOverlay = [
     '╭────────────────────────────────────────╮',

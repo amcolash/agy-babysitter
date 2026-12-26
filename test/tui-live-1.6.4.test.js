@@ -7,7 +7,9 @@ import {
   parseQuotaPane,
   parseModelPane,
   parseResumePane,
-  parseTasksPane
+  parseTasksPane,
+  parseAgentsPane,
+  parseArtifactsPane
 } from '../src/tuiParser.js';
 
 function loadLive(id) {
@@ -59,6 +61,28 @@ test('live agy 1.6.4 captures: /tasks empty list (desktop & mobile 46-col)', () 
     const cap = loadLive(id);
     assert.equal(classifyScreen(cap).state, 'overlay_tasks_list');
     const parsed = parseTasksPane(cap);
+    assert.ok(parsed.emptyMessage);
+  }
+});
+
+test('live agy 1.6.4 captures: /agents (desktop & mobile 46-col)', () => {
+  for (const id of ['agents/live-1.6.4-desktop-120x36', 'agents/live-1.6.4-mobile-46x28']) {
+    const cap = loadLive(id);
+    assert.equal(classifyScreen(cap).state, 'overlay_agents');
+    const parsed = parseAgentsPane(cap);
+    assert.equal(parsed.isOpen, true);
+    assert.equal(parsed.agents.length, 1);
+    assert.equal(parsed.selectedIndex, 0);
+  }
+});
+
+test('live agy 1.6.4 captures: /artifact empty list (desktop & mobile 46-col)', () => {
+  for (const id of ['artifacts/live-1.6.4-desktop-120x36', 'artifacts/live-1.6.4-mobile-46x28']) {
+    const cap = loadLive(id);
+    assert.equal(classifyScreen(cap).state, 'overlay_artifacts');
+    const parsed = parseArtifactsPane(cap);
+    assert.equal(parsed.isOpen, true);
+    assert.equal(parsed.artifacts.length, 0);
     assert.ok(parsed.emptyMessage);
   }
 });
