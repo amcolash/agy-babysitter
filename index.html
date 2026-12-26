@@ -386,6 +386,170 @@
           </div>
         </div>
 
+      <!-- Agents Modal (/agents) -->
+      <div
+        id="agents-modal-overlay"
+        class="tui-modal-overlay hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      >
+        <div
+          class="bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl max-h-[88vh] shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto"
+        >
+          <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-doom-border">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-violet shadow-sm shadow-doom-violet shrink-0"></span>
+              <div class="flex flex-col min-w-0">
+                <h3 class="font-bold text-doom-fg-light text-sm sm:text-base leading-snug">Agents</h3>
+                <span id="agents-modal-session" class="text-[11px] font-mono text-doom-fg-dark truncate"></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="btn-toggle-agents-raw"
+                class="text-[11px] font-mono text-doom-fg-dark hover:text-doom-fg-light px-2 py-1 rounded hover:bg-doom-bg border border-transparent hover:border-doom-border transition cursor-pointer"
+                title="Toggle raw terminal output"
+              >
+                Raw
+              </button>
+              <button
+                type="button"
+                id="btn-refresh-agents-modal"
+                class="text-doom-fg-dark hover:text-doom-blue p-1.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Refresh agents"
+                title="Refresh"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="btn-close-agents-modal"
+                class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Close agents modal"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
+            <div id="agents-modal-loading" class="hidden py-6 text-center text-xs text-doom-fg-dark flex items-center justify-center gap-2">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-doom-violet border-t-transparent animate-spin"></span>
+              <span>Reading /agents from session...</span>
+            </div>
+            <div id="agents-modal-status" class="hidden py-4 text-center text-xs text-doom-fg-dark"></div>
+            <div id="agents-modal-list" class="flex flex-col gap-2"></div>
+            <pre
+              id="agents-modal-raw"
+              class="hidden bg-doom-bg-dark border border-doom-border rounded-lg p-3 font-mono text-[11px] sm:text-xs text-doom-fg-light whitespace-pre overflow-x-auto overflow-y-auto max-h-72 leading-relaxed"
+            ></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Artifacts Modal (/artifact) -->
+      <div
+        id="artifacts-modal-overlay"
+        class="tui-modal-overlay hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      >
+        <div
+          id="artifacts-modal-card"
+          class="bg-doom-bg-alt border border-doom-border rounded-xl p-4 sm:p-5 w-full max-w-xl max-h-[90vh] shadow-2xl shadow-black/80 flex flex-col gap-3 my-auto transition-all"
+        >
+          <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-doom-border">
+            <div class="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                id="btn-artifacts-back"
+                class="hidden text-xs font-semibold text-doom-fg-dark hover:text-doom-fg-light px-2 py-1 rounded hover:bg-doom-bg border border-doom-border transition cursor-pointer shrink-0"
+                title="Back to artifacts list"
+              >
+                &larr; Back
+              </button>
+              <span class="w-2.5 h-2.5 rounded-full bg-doom-orange shadow-sm shadow-doom-orange shrink-0"></span>
+              <div class="flex flex-col min-w-0">
+                <h3 id="artifacts-modal-title" class="font-bold text-doom-fg-light text-sm sm:text-base leading-snug truncate">Artifacts</h3>
+                <span id="artifacts-modal-session" class="text-[11px] font-mono text-doom-fg-dark truncate"></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="btn-toggle-artifacts-raw"
+                class="text-[11px] font-mono text-doom-fg-dark hover:text-doom-fg-light px-2 py-1 rounded hover:bg-doom-bg border border-transparent hover:border-doom-border transition cursor-pointer"
+                title="Toggle raw markdown output"
+              >
+                Raw
+              </button>
+              <button
+                type="button"
+                id="btn-refresh-artifacts-modal"
+                class="text-doom-fg-dark hover:text-doom-blue p-1.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Refresh artifacts"
+                title="Refresh"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="btn-close-artifacts-modal"
+                class="text-doom-fg-dark hover:text-doom-fg-light text-xl leading-none px-2 py-0.5 rounded hover:bg-doom-bg transition cursor-pointer"
+                aria-label="Close artifacts modal"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
+            <div id="artifacts-modal-loading" class="hidden py-6 text-center text-xs text-doom-fg-dark flex items-center justify-center gap-2">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-doom-orange border-t-transparent animate-spin"></span>
+              <span>Reading /artifact from session...</span>
+            </div>
+            <div id="artifacts-modal-status" class="hidden py-4 text-center text-xs text-doom-fg-dark"></div>
+            <div id="artifacts-modal-list" class="flex flex-col gap-2"></div>
+            <div id="artifacts-modal-detail" class="hidden flex flex-col gap-2">
+              <div id="artifacts-modal-summary" class="hidden rounded-lg border border-doom-border bg-doom-bg-dark px-3 py-2 text-[11px] text-doom-fg-dark"></div>
+              <div id="artifacts-modal-rendered" class="flex flex-col gap-1.5"></div>
+            </div>
+            <pre
+              id="artifacts-modal-raw"
+              class="hidden bg-doom-bg-dark border border-doom-border rounded-lg p-3 font-mono text-[11px] sm:text-xs text-doom-fg-light whitespace-pre overflow-x-auto overflow-y-auto max-h-[60vh] leading-relaxed"
+            ></pre>
+          </div>
+          <!-- Accept / Reject / Comments Bar (visible in full artifact view) -->
+          <div id="artifacts-review-bar" class="hidden pt-2.5 border-t border-doom-border flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span id="artifacts-comments-count" class="hidden text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-doom-orange/15 text-doom-orange border border-doom-orange/40"></span>
+              <button
+                type="button"
+                id="btn-artifacts-send-comments"
+                class="hidden px-2.5 py-1.5 rounded-lg bg-doom-orange/15 hover:bg-doom-orange/25 text-doom-orange border border-doom-orange/40 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              >
+                Send Comments
+              </button>
+            </div>
+            <div class="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                id="btn-artifacts-reject"
+                class="px-3 py-1.5 rounded-lg bg-doom-red/15 hover:bg-doom-red/25 text-doom-red border border-doom-red/40 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                id="btn-artifacts-approve"
+                class="px-3 py-1.5 rounded-lg bg-doom-green/15 hover:bg-doom-green/25 text-doom-green border border-doom-green/40 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                Accept
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Quota Modal (/quota) -->
       <div
         id="quota-modal-overlay"
@@ -831,9 +995,9 @@
         <!-- Compact Floating Popover Card (opened above keyboard FAB) -->
         <div
           id="fab-menu"
-          class="hidden mb-2.5 w-56 bg-doom-bg-alt/95 backdrop-blur-md border border-doom-border rounded-xl p-2.5 shadow-2xl shadow-black/75 flex flex-col gap-2 transition-all duration-200 ease-out origin-bottom-right"
+          class="hidden mb-2.5 w-60 bg-doom-bg-alt/95 backdrop-blur-md border border-doom-border rounded-xl p-2.5 shadow-2xl shadow-black/75 flex flex-col gap-2 transition-all duration-200 ease-out origin-bottom-right"
         >
-          <!-- Slash Commands (2x3 labeled grid: Context / Config / Inspect) -->
+          <!-- Slash Commands (2x4 labeled grid: Context / Agents & Artifacts / Config / Inspect) -->
           <div id="fab-commands-section" class="grid grid-cols-2 gap-1.5 pb-2 border-b border-doom-border">
             <button
               id="btn-fab-compact"
@@ -860,6 +1024,32 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
               <span>Clear</span>
+            </button>
+            <button
+              id="btn-fab-agents"
+              type="button"
+              aria-disabled="true"
+              title="View Agents (/agents)"
+              aria-label="View Agents"
+              class="fab-cmd-btn fab-cmd-disabled flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-violet/15 active:bg-doom-violet/25 border border-doom-border hover:border-doom-violet/60 text-doom-violet text-xs font-semibold active:scale-95 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Agents</span>
+            </button>
+            <button
+              id="btn-fab-artifacts"
+              type="button"
+              aria-disabled="true"
+              title="View Artifacts (/artifact)"
+              aria-label="View Artifacts"
+              class="fab-cmd-btn fab-cmd-disabled flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-doom-bg-dark hover:bg-doom-orange/15 active:bg-doom-orange/25 border border-doom-border hover:border-doom-orange/60 text-doom-orange text-xs font-semibold active:scale-95 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Artifacts</span>
             </button>
             <button
               id="btn-fab-model"

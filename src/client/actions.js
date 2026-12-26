@@ -4,6 +4,8 @@ import { openQuotaModal } from './quotaModal.js';
 import { openTasksModal } from './tasksModal.js';
 import { openResumeModal } from './resumeModal.js';
 import { openModelModal } from './modelModal.js';
+import { openAgentsModal } from './agentsModal.js';
+import { openArtifactsModal } from './artifactsModal.js';
 import { openConfirmModal } from './confirmModal.js';
 import { showToast } from './toast.js';
 import { isMobileDevice } from './terminal.js';
@@ -14,6 +16,8 @@ const fabMenu = document.getElementById('fab-menu');
 const fabCommandsSection = document.getElementById('fab-commands-section');
 const btnFabClear = document.getElementById('btn-fab-clear');
 const btnFabCompact = document.getElementById('btn-fab-compact');
+const btnFabAgents = document.getElementById('btn-fab-agents');
+const btnFabArtifacts = document.getElementById('btn-fab-artifacts');
 const btnFabModel = document.getElementById('btn-fab-model');
 const btnFabResume = document.getElementById('btn-fab-resume');
 const btnFabQuota = document.getElementById('btn-fab-quota');
@@ -31,6 +35,8 @@ let commandRefreshTimer = null;
 const fabCommandButtons = [
   btnFabClear,
   btnFabCompact,
+  btnFabAgents,
+  btnFabArtifacts,
   btnFabModel,
   btnFabResume,
   btnFabQuota,
@@ -54,10 +60,7 @@ function setCommandButtonDisabled(btn, disabled) {
 
 function canTriggerCommandButton(btn) {
   if (isFabDisabled) return false;
-  if (!isCommandButtonDisabled(btn)) return true;
-  // On desktop, hovering the action menu always allows using its buttons
-  // even when availability detection thinks they are disabled.
-  return isDesktopCommandCardMode() && Boolean(fabMenu && fabMenu.matches(':hover'));
+  return !isCommandButtonDisabled(btn);
 }
 
 function syncFabMenuDisabledClass() {
@@ -170,6 +173,8 @@ async function refreshFabCommandAvailability() {
     const inputEmpty = Boolean(status.inputEmpty);
     setCommandButtonDisabled(btnFabClear, !inputEmpty);
     setCommandButtonDisabled(btnFabCompact, !inputEmpty);
+    setCommandButtonDisabled(btnFabAgents, !(inputEmpty || status.agentsOpen));
+    setCommandButtonDisabled(btnFabArtifacts, !(inputEmpty || status.artifactsOpen));
     setCommandButtonDisabled(btnFabModel, !(inputEmpty || status.modelOpen));
     setCommandButtonDisabled(btnFabResume, !(inputEmpty || status.resumeOpen));
     setCommandButtonDisabled(btnFabQuota, !(inputEmpty || status.quotaOpen));
@@ -290,6 +295,26 @@ export function initActions() {
           }
         }
       });
+    });
+  }
+
+  if (btnFabAgents) {
+    btnFabAgents.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!canTriggerCommandButton(btnFabAgents)) return;
+      const force = isCommandButtonDisabled(btnFabAgents);
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
+      openAgentsModal({ force });
+    });
+  }
+
+  if (btnFabArtifacts) {
+    btnFabArtifacts.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!canTriggerCommandButton(btnFabArtifacts)) return;
+      const force = isCommandButtonDisabled(btnFabArtifacts);
+      if (!isDesktopCommandCardMode()) toggleFabMenu(false);
+      openArtifactsModal({ force });
     });
   }
 

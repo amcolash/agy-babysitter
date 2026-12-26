@@ -169,17 +169,6 @@ body {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  body:not(.is-mobile-device) #fab-menu.fab-menu-disabled:hover {
-    opacity: 1;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-  body:not(.is-mobile-device) #fab-menu:hover .fab-cmd-btn.fab-cmd-disabled {
-    opacity: 1;
-    filter: none;
-    cursor: pointer;
-    pointer-events: auto;
-  }
 }
 
 .fab-cmd-btn {
