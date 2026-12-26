@@ -34,17 +34,26 @@ const knownServersList = document.getElementById('known-servers-list');
 const btnClearKnownServers = document.getElementById('btn-clear-known-servers');
 const modalScanStatusBox = document.getElementById('modal-scan-status-box');
 const modalScanStatusText = document.getElementById('modal-scan-status-text');
+const modalServerFoundBox = document.getElementById('modal-server-found-box');
+const modalServerFoundTitle = document.getElementById('modal-server-found-title');
+const modalServerFoundDesc = document.getElementById('modal-server-found-desc');
+const btnModalConnectLocal = document.getElementById('btn-modal-connect-local');
 const btnCancelScan = document.getElementById('btn-cancel-scan');
 const btnScanAllCommon = document.getElementById('btn-scan-all-common');
 
 let autoScanTimeout = null;
 let currentFoundTarget = null;
 let modalOpenedAt = 0;
+let preferSessionOnly = false;
 
-export function openScanModal() {
+export function openScanModal(options = {}) {
   modalOpenedAt = Date.now();
+  preferSessionOnly = Boolean(options.sessionOnly);
   if (scanModalOverlay) {
     scanModalOverlay.classList.remove('hidden');
+    if (modalServerFoundBox) {
+      modalServerFoundBox.classList.toggle('hidden', !currentFoundTarget);
+    }
     renderKnownServers();
     if (inputCustomSubnet) {
       inputCustomSubnet.value = getCustomSubnet();
@@ -95,8 +104,13 @@ function renderKnownServers() {
       btn.disabled = true;
       const res = await probeServer(target, 2000);
       if (res) {
-        connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch });
+        connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch, sessionOnly: preferSessionOnly });
       } else {
+        if (window.location.protocol === 'https:' && (target.includes('.') || target.includes('localhost'))) {
+          showToast(`Direct probe blocked by browser HTTPS. Opening ${target}...`, 'info');
+          connectToLocalTarget(target, { viaFetch: false, sessionOnly: preferSessionOnly });
+          return;
+        }
         btn.textContent = 'Failed';
         showToast(`Could not reach ${target}`, 'error');
         setTimeout(() => {
@@ -169,16 +183,21 @@ function handleServerFound(server) {
   }
 
   // Non-localhost targets (mDNS, LAN subnets, etc.) should not be automatic
+  const foundTitle = server.hostname
+    ? `Found ${server.hostname} (${server.hostPort})`
+    : `Found Local Server (${server.hostPort})`;
+  const foundDesc = 'agy-babysitter detected on local network!';
+
   if (localServerFoundBox) {
     localServerFoundBox.classList.remove('hidden');
-    if (localServerFoundTitle) {
-      localServerFoundTitle.textContent = server.hostname
-        ? `Found ${server.hostname} (${server.hostPort})`
-        : `Found Local Server (${server.hostPort})`;
-    }
-    if (localServerFoundDesc) {
-      localServerFoundDesc.textContent = `agy-babysitter detected on local network!`;
-    }
+    if (localServerFoundTitle) localServerFoundTitle.textContent = foundTitle;
+    if (localServerFoundDesc) localServerFoundDesc.textContent = foundDesc;
+  }
+
+  if (modalServerFoundBox) {
+    modalServerFoundBox.classList.remove('hidden');
+    if (modalServerFoundTitle) modalServerFoundTitle.textContent = foundTitle;
+    if (modalServerFoundDesc) modalServerFoundDesc.textContent = foundDesc;
   }
 
   showToast(`Found local server at ${server.hostPort}!`, 'success');
@@ -276,6 +295,27 @@ function probeLocalhostWebSocket(timeoutMs = 800) {
 }
 
 /**
+ * Probe localhost:SCAN_PORT via HTTP API and WebSocket fallback.
+ * @param {number} [timeoutMs]
+ * @returns {Promise<{ hostPort: string, baseUrl?: string, hostname?: string|null, app: string, viaFetch?: boolean } | null>}
+ */
+export async function probeLocalhost(timeoutMs = 800) {
+  // Probe 1: HTTP API probe with CORS & Private Network Access
+  const res = await probeServer(`localhost:${SCAN_PORT}`, timeoutMs);
+  if (res && (res.hostPort === 'localhost' || res.hostPort.startsWith('localhost:'))) {
+    return res;
+  }
+
+  // Probe 2: WebSocket probe (bypasses mixed content/CORS restrictions in Chrome)
+  const wsAlive = await probeLocalhostWebSocket(timeoutMs);
+  if (wsAlive) {
+    return { hostPort: `localhost:${SCAN_PORT}`, baseUrl: `http://localhost:${SCAN_PORT}`, hostname: null, app: 'agy-babysitter' };
+  }
+
+  return null;
+}
+
+/**
  * Checks localhost as a fallback on desktop and auto-reconnects if available.
  * Only called after the active tunnel/origin has failed.
  */
@@ -288,19 +328,10 @@ export async function checkAndAutoConnectLocalhost() {
 
   isCheckingLocalhost = true;
   try {
-    // Probe 1: HTTP API probe with CORS & Private Network Access
-    const res = await probeServer(`localhost:${SCAN_PORT}`, 800);
-    if (res && (res.hostPort === 'localhost' || res.hostPort.startsWith('localhost:'))) {
+    const res = await probeLocalhost(800);
+    if (res) {
       isRedirectingToLocalhost = true;
       handleServerFound({ ...res, sessionOnly: true });
-      return true;
-    }
-
-    // Probe 2: WebSocket probe (bypasses mixed content/CORS restrictions in Chrome)
-    const wsAlive = await probeLocalhostWebSocket(800);
-    if (wsAlive) {
-      isRedirectingToLocalhost = true;
-      handleServerFound({ hostPort: `localhost:${SCAN_PORT}`, hostname: null, app: 'agy-babysitter', sessionOnly: true });
       return true;
     }
   } catch (err) {
@@ -338,6 +369,7 @@ export function resetDiscoveryState() {
   clearAutoScanTimer();
   currentFoundTarget = null;
   if (localServerFoundBox) localServerFoundBox.classList.add('hidden');
+  if (modalServerFoundBox) modalServerFoundBox.classList.add('hidden');
   if (localScanStatusBox) localScanStatusBox.classList.add('hidden');
   if (modalScanStatusBox) modalScanStatusBox.classList.add('hidden');
 }
@@ -365,16 +397,22 @@ export function initDiscoveryUI() {
     });
   }
 
+  const connectCurrentFound = () => {
+    if (currentFoundTarget) {
+      const target = typeof currentFoundTarget === 'string'
+        ? currentFoundTarget
+        : (currentFoundTarget.baseUrl || currentFoundTarget.hostPort);
+      const viaFetch = typeof currentFoundTarget === 'object' ? Boolean(currentFoundTarget.viaFetch) : false;
+      connectToLocalTarget(target, { viaFetch, sessionOnly: preferSessionOnly });
+    }
+  };
+
   if (btnConnectLocalServer) {
-    btnConnectLocalServer.addEventListener('click', () => {
-      if (currentFoundTarget) {
-        const target = typeof currentFoundTarget === 'string'
-          ? currentFoundTarget
-          : (currentFoundTarget.baseUrl || currentFoundTarget.hostPort);
-        const viaFetch = typeof currentFoundTarget === 'object' ? Boolean(currentFoundTarget.viaFetch) : false;
-        connectToLocalTarget(target, { viaFetch });
-      }
-    });
+    btnConnectLocalServer.addEventListener('click', connectCurrentFound);
+  }
+
+  if (btnModalConnectLocal) {
+    btnModalConnectLocal.addEventListener('click', connectCurrentFound);
   }
 
   if (btnDirectConnect && inputDirectIp) {
@@ -390,14 +428,14 @@ export function initDiscoveryUI() {
       btnDirectConnect.textContent = 'Connect';
       btnDirectConnect.disabled = false;
       if (res) {
-        connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch });
+        connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch, sessionOnly: preferSessionOnly });
       } else {
         // If on HTTPS, the browser strictly blocks mixed-content probing to http:// LAN IPs.
         // Direct top-level navigation to http:// is permitted, so navigate directly.
         if (window.location.protocol === 'https:' && (val.includes('.') || val.includes('localhost'))) {
           const target = val.includes(':') || /^https?:\/\//i.test(val) ? val : `${val}:${SCAN_PORT}`;
           showToast(`Direct probe blocked by browser HTTPS. Opening ${target}...`, 'info');
-          connectToLocalTarget(target, { viaFetch: false });
+          connectToLocalTarget(target, { viaFetch: false, sessionOnly: preferSessionOnly });
           return;
         }
         showToast(`Could not reach agy-babysitter at ${val}`, 'error');

@@ -726,7 +726,7 @@
       </main>
 
       <!-- Toast Container -->
-      <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+      <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
 
       <!-- Terminal Context Menu (Right Click) -->
       <div
@@ -1657,6 +1657,32 @@
               </div>
             </div>
 
+            <!-- Section: Connection -->
+            <div id="setting-section-connection" class="space-y-2.5 pt-3 border-t border-doom-border">
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Connection</h4>
+              <div class="flex flex-col gap-1.5">
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-connection-mode="online"
+                    class="btn-connection-mode flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg-light hover:border-doom-blue transition cursor-pointer"
+                  >
+                    <span>Online</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-connection-mode="local"
+                    class="btn-connection-mode flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg-light hover:border-doom-blue transition cursor-pointer"
+                  >
+                    <span>Local</span>
+                  </button>
+                </div>
+                <span id="setting-connection-desc" class="text-[11px] text-doom-fg-dark">
+                  Saved in session storage; resets to Online by default.
+                </span>
+              </div>
+            </div>
+
             <!-- Section: Maintenance & Storage -->
             <div class="space-y-3 pt-3 border-t border-doom-border">
               <h4 class="text-[11px] font-bold uppercase tracking-wider text-doom-fg-dark">Maintenance & Cache</h4>
@@ -1811,6 +1837,21 @@
                 class="text-xs text-doom-red hover:underline cursor-pointer font-bold"
               >
                 Cancel
+              </button>
+            </div>
+
+            <!-- Discovered Server Banner inside Modal -->
+            <div id="modal-server-found-box" class="hidden p-3 rounded-lg bg-doom-bg-dark border border-doom-green/50 flex items-center justify-between gap-2">
+              <div class="flex flex-col min-w-0">
+                <span class="text-xs font-bold text-doom-green truncate" id="modal-server-found-title">Local Server Found</span>
+                <span class="text-[11px] text-doom-fg-dark truncate" id="modal-server-found-desc">Tap Connect to switch to this server.</span>
+              </div>
+              <button
+                type="button"
+                id="btn-modal-connect-local"
+                class="shrink-0 px-3 py-1.5 rounded-md bg-doom-green hover:opacity-90 text-doom-bg-dark text-xs font-bold transition cursor-pointer"
+              >
+                Connect
               </button>
             </div>
           </div>

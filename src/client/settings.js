@@ -6,6 +6,9 @@ import {
   unsubscribeFromPushNotifications,
   sendTestPushNotification
 } from './notifications.js';
+import { getActiveServerUrl, setActiveServerUrl } from './serverTarget.js';
+import { SCAN_PORT } from './discovery.js';
+import { probeLocalhost, openScanModal, triggerAutoScan } from './discoveryUI.js';
 
 const SETTINGS_KEY = 'agy_app_settings';
 
@@ -106,6 +109,9 @@ let btnFontDec = null;
 let btnFontInc = null;
 let selFontFamily = null;
 let cursorStyleButtons = [];
+let connectionSection = null;
+let connectionModeButtons = [];
+let lblConnectionDesc = null;
 
 let settingsOpenedAt = 0;
 
@@ -151,6 +157,31 @@ function syncUiFromSettings() {
       btn.className = 'btn-cursor-style flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg hover:text-doom-fg-light hover:border-doom-blue/60 transition cursor-pointer';
     }
   });
+
+  if (connectionSection) {
+    const isLocalOrigin = typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname.startsWith('127.'));
+    connectionSection.classList.toggle('hidden', isLocalOrigin);
+
+    if (!isLocalOrigin) {
+      const activeUrl = getActiveServerUrl();
+      const activeMode = activeUrl ? 'local' : 'online';
+      connectionModeButtons.forEach((btn) => {
+        const mode = btn.dataset.connectionMode;
+        const isActive = mode === activeMode;
+        if (isActive) {
+          btn.className = 'btn-connection-mode flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-blue/15 border border-doom-blue text-xs font-bold text-doom-blue shadow-sm transition cursor-pointer';
+        } else {
+          btn.className = 'btn-connection-mode flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg hover:text-doom-fg-light hover:border-doom-blue/60 transition cursor-pointer';
+        }
+      });
+      if (lblConnectionDesc) {
+        lblConnectionDesc.textContent = activeUrl
+          ? `Using ${activeUrl} for this session (resets to Online on new session).`
+          : `Using online origin (${window.location.origin}). Local is saved for this session only.`;
+      }
+    }
+  }
 }
 
 export function initSettings() {
@@ -178,6 +209,9 @@ export function initSettings() {
   btnFontInc = document.getElementById('btn-font-inc');
   selFontFamily = document.getElementById('setting-font-family');
   cursorStyleButtons = Array.from(document.querySelectorAll('.btn-cursor-style'));
+  connectionSection = document.getElementById('setting-section-connection');
+  connectionModeButtons = Array.from(document.querySelectorAll('.btn-connection-mode'));
+  lblConnectionDesc = document.getElementById('setting-connection-desc');
 
   // Attach Open / Close events
   if (btnOpenSettings) {
@@ -353,6 +387,50 @@ export function initSettings() {
       updateSetting('fontFamily', selFontFamily.value);
     });
   }
+
+  // Connection mode buttons (Online / Local, saved in sessionStorage)
+  connectionModeButtons.forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const mode = btn.dataset.connectionMode;
+      const activeUrl = getActiveServerUrl();
+      if (mode === 'online') {
+        if (!activeUrl) return;
+        setActiveServerUrl('');
+        showToast('Switching to Online...', 'info');
+        setTimeout(() => window.location.reload(), 200);
+        return;
+      }
+
+      if (mode === 'local') {
+        if (activeUrl) return;
+        if (isMobileDevice()) {
+          closeSettingsModal();
+          openScanModal({ sessionOnly: true });
+          triggerAutoScan({ showToastOnFail: true });
+          return;
+        }
+        connectionModeButtons.forEach((b) => { b.disabled = true; });
+        const origText = btn.textContent;
+        btn.textContent = 'Checking...';
+        try {
+          const res = await probeLocalhost(1200);
+          if (res) {
+            const target = res.baseUrl || `http://localhost:${SCAN_PORT}`;
+            setActiveServerUrl(target, { sessionOnly: true });
+            showToast('Switching to Local (this session)...', 'info');
+            setTimeout(() => window.location.reload(), 200);
+            return;
+          }
+          closeSettingsModal();
+          openScanModal({ sessionOnly: true });
+          triggerAutoScan({ showToastOnFail: true });
+        } finally {
+          btn.textContent = origText;
+          connectionModeButtons.forEach((b) => { b.disabled = false; });
+        }
+      }
+    });
+  });
 
   // Clear Service Worker & App Cache
   const btnClearSwCache = document.getElementById('btn-clear-sw-cache');
