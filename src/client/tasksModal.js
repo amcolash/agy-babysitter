@@ -272,17 +272,19 @@ function mergeOutputLines(data) {
     return true;
   }
 
-  const overlap = findLineOverlap(outputLines, incoming);
-  if (overlap === incoming.length) {
-    lastRangeStart = rangeStart;
-    lastRangeEnd = rangeEnd;
-    lastTotalLines = totalLines;
-    return false;
-  }
+  const hasValidRange =
+    rangeStart !== null &&
+    rangeEnd !== null &&
+    rangeStart >= 1 &&
+    rangeEnd >= rangeStart;
+  const hasPrevRange =
+    lastRangeStart !== null &&
+    lastRangeEnd !== null &&
+    lastRangeStart >= 1 &&
+    lastRangeEnd >= lastRangeStart;
 
-  if (overlap > 0) {
-    outputLines = outputLines.concat(incoming.slice(overlap));
-  } else if (rangeStart !== null && rangeEnd !== null && lastRangeEnd !== null) {
+  if (hasValidRange && hasPrevRange) {
+    // Prefer rangeStart/rangeEnd delta math whenever line numbers are valid and monotonic
     if (rangeEnd <= lastRangeEnd) {
       return false;
     }
@@ -295,11 +297,24 @@ function mergeOutputLines(data) {
       outputLines = outputLines.concat(incoming.slice(incoming.length - newCount));
     }
   } else {
-    // Fallback without range metadata and no overlap: append only if content actually changed
-    const prevTail = outputLines.slice(-incoming.length);
-    const same = prevTail.length === incoming.length && prevTail.every((l, i) => l === incoming[i]);
-    if (same) return false;
-    outputLines = outputLines.concat(incoming);
+    // Fall back to suffix overlap only when range metadata is absent/invalid
+    const overlap = findLineOverlap(outputLines, incoming);
+    if (overlap === incoming.length) {
+      lastRangeStart = rangeStart;
+      lastRangeEnd = rangeEnd;
+      lastTotalLines = totalLines;
+      return false;
+    }
+
+    if (overlap > 0) {
+      outputLines = outputLines.concat(incoming.slice(overlap));
+    } else {
+      // No overlap and no range metadata: append only if content actually changed
+      const prevTail = outputLines.slice(-incoming.length);
+      const same = prevTail.length === incoming.length && prevTail.every((l, i) => l === incoming[i]);
+      if (same) return false;
+      outputLines = outputLines.concat(incoming);
+    }
   }
 
   lastRangeStart = rangeStart;

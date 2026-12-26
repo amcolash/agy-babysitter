@@ -43,15 +43,34 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-const ANSI_16_COLORS = [
-  '#1b2229', '#ff6c6b', '#98be65', '#ecbe7b',
-  '#51afef', '#c678dd', '#46d9ff', '#bbc2cf',
-  '#5b6268', '#ff6655', '#99bb66', '#da8548',
-  '#46d9ff', '#a9a1e1', '#51afef', '#dfdfdf'
+const ANSI_16_DARK = [
+  '#282c34', '#ff6c6b', '#98be65', '#ecbe7b',
+  '#51afef', '#c678dd', '#46d9ff', '#dfdfdf',
+  '#5b6268', '#ff6655', '#99bb66', '#ecbe7b',
+  '#51afef', '#c678dd', '#46d9ff', '#ffffff'
 ];
 
-function ansi256ToCss(n) {
-  if (n < 16) return ANSI_16_COLORS[n] || '#bbc2cf';
+const ANSI_16_LIGHT = [
+  '#222221', '#f76561', '#7bae56', '#dca556',
+  '#4c9ef0', '#bc5fcc', '#31bfeb', '#6a6d75',
+  '#5c6370', '#ef4d50', '#79a454', '#d3a456',
+  '#4197e6', '#b05cc8', '#31bae0', '#383a42'
+];
+
+function isLightColorScheme() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: light)').matches
+  );
+}
+
+function getAnsi16Colors() {
+  return isLightColorScheme() ? ANSI_16_LIGHT : ANSI_16_DARK;
+}
+
+function ansi256ToCss(n, palette = getAnsi16Colors()) {
+  if (n < 16) return palette[n] || palette[7];
   if (n >= 232) {
     const v = 8 + (n - 232) * 10;
     return `rgb(${v},${v},${v})`;
@@ -66,12 +85,14 @@ function ansi256ToCss(n) {
 
 function ansiToHtml(input) {
   if (!input) return '';
+  const palette = getAnsi16Colors();
+  const light = isLightColorScheme();
   // Strip non-SGR CSI / OSC sequences first
   const cleaned = input
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-    .replace(/\x1b\[[0-9;?]*[A-LN-Za-ln-z]/g, '');
+    .replace(/\x1b\[[0-9;?:]*[A-LN-Za-ln-z]/g, '');
 
-  const sgrRegex = /\x1b\[([0-9;]*)m/g;
+  const sgrRegex = /\x1b\[([0-9;:]*)m/g;
   let result = '';
   let lastIndex = 0;
 
@@ -82,19 +103,27 @@ function ansiToHtml(input) {
     dim: false,
     italic: false,
     underline: false,
+    underlineStyle: null,
     inverse: false
   };
 
   const buildStyle = () => {
-    const fg = state.inverse ? (state.bg || '#1b2229') : state.fg;
-    const bg = state.inverse ? (state.fg || '#dfdfdf') : state.bg;
+    const defaultBg = light ? '#f5f5f5' : '#1b2229';
+    const defaultFg = light ? '#222221' : '#dfdfdf';
+    const fg = state.inverse ? (state.bg || defaultBg) : state.fg;
+    const bg = state.inverse ? (state.fg || defaultFg) : state.bg;
     const parts = [];
     if (fg) parts.push(`color:${fg}`);
     if (bg) parts.push(`background-color:${bg}`);
     if (state.bold) parts.push('font-weight:700');
     if (state.dim) parts.push('opacity:0.65');
     if (state.italic) parts.push('font-style:italic');
-    if (state.underline) parts.push('text-decoration:underline');
+    if (state.underline) {
+      parts.push('text-decoration:underline');
+      if (state.underlineStyle && state.underlineStyle !== 'solid') {
+        parts.push(`text-decoration-style:${state.underlineStyle}`);
+      }
+    }
     return parts.join(';');
   };
 
@@ -109,36 +138,85 @@ function ansiToHtml(input) {
     }
   };
 
+  const applyUnderlineSub = (sub) => {
+    if (sub === 0) {
+      state.underline = false;
+      state.underlineStyle = null;
+    } else {
+      state.underline = true;
+      if (sub === 2) state.underlineStyle = 'double';
+      else if (sub === 3) state.underlineStyle = 'wavy';
+      else if (sub === 4) state.underlineStyle = 'dotted';
+      else if (sub === 5) state.underlineStyle = 'dashed';
+      else state.underlineStyle = 'solid';
+    }
+  };
+
   let match;
   while ((match = sgrRegex.exec(cleaned)) !== null) {
     appendText(cleaned.slice(lastIndex, match.index));
     lastIndex = sgrRegex.lastIndex;
 
-    const rawCodes = match[1] ? match[1].split(';').map((c) => parseInt(c, 10) || 0) : [0];
-    for (let i = 0; i < rawCodes.length; i++) {
+    const rawTokens = match[1] ? match[1].split(';') : ['0'];
+    const rawCodes = rawTokens.map((t) => parseInt(t, 10) || 0);
+    for (let i = 0; i < rawTokens.length; i++) {
+      const token = rawTokens[i];
+      if (token.includes(':')) {
+        const sub = token.split(':').map((part) => (part === '' ? NaN : parseInt(part, 10)));
+        const code = Number.isNaN(sub[0]) ? 0 : sub[0];
+        if (code === 4) {
+          applyUnderlineSub(Number.isNaN(sub[1]) ? 1 : sub[1]);
+        } else if ((code === 38 || code === 48) && sub[1] === 5 && !Number.isNaN(sub[2])) {
+          const css = ansi256ToCss(sub[2], palette);
+          if (code === 38) state.fg = css; else state.bg = css;
+        } else if (code === 38 || code === 48) {
+          if (sub[1] === 2) {
+            // Support both 38:2::r:g:b (colorspace omitted) and 38:2:r:g:b
+            const hasColorspace = sub.length >= 6;
+            const r = hasColorspace ? sub[3] : sub[2];
+            const g = hasColorspace ? sub[4] : sub[3];
+            const b = hasColorspace ? sub[5] : sub[4];
+            if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+              const css = `rgb(${r},${g},${b})`;
+              if (code === 38) state.fg = css; else state.bg = css;
+            }
+          }
+        }
+        continue;
+      }
+
       const code = rawCodes[i];
       if (code === 0) {
-        state = { fg: null, bg: null, bold: false, dim: false, italic: false, underline: false, inverse: false };
+        state = {
+          fg: null,
+          bg: null,
+          bold: false,
+          dim: false,
+          italic: false,
+          underline: false,
+          underlineStyle: null,
+          inverse: false
+        };
       } else if (code === 1) state.bold = true;
       else if (code === 2) state.dim = true;
       else if (code === 3) state.italic = true;
-      else if (code === 4) state.underline = true;
+      else if (code === 4) { state.underline = true; state.underlineStyle = 'solid'; }
       else if (code === 7) state.inverse = true;
       else if (code === 22) { state.bold = false; state.dim = false; }
       else if (code === 23) state.italic = false;
-      else if (code === 24) state.underline = false;
+      else if (code === 24) { state.underline = false; state.underlineStyle = null; }
       else if (code === 27) state.inverse = false;
-      else if (code >= 30 && code <= 37) state.fg = ANSI_16_COLORS[code - 30];
+      else if (code >= 30 && code <= 37) state.fg = palette[code - 30];
       else if (code === 39) state.fg = null;
-      else if (code >= 40 && code <= 47) state.bg = ANSI_16_COLORS[code - 40];
+      else if (code >= 40 && code <= 47) state.bg = palette[code - 40];
       else if (code === 49) state.bg = null;
-      else if (code >= 90 && code <= 97) state.fg = ANSI_16_COLORS[8 + (code - 90)];
-      else if (code >= 100 && code <= 107) state.bg = ANSI_16_COLORS[8 + (code - 100)];
+      else if (code >= 90 && code <= 97) state.fg = palette[8 + (code - 90)];
+      else if (code >= 100 && code <= 107) state.bg = palette[8 + (code - 100)];
       else if (code === 38 || code === 48) {
         const isFg = code === 38;
         const mode = rawCodes[i + 1];
         if (mode === 5 && rawCodes[i + 2] !== undefined) {
-          const css = ansi256ToCss(rawCodes[i + 2]);
+          const css = ansi256ToCss(rawCodes[i + 2], palette);
           if (isFg) state.fg = css; else state.bg = css;
           i += 2;
         } else if (mode === 2 && rawCodes[i + 4] !== undefined) {

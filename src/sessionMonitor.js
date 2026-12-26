@@ -1,12 +1,15 @@
 import path from 'path';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { WebSocket } from 'ws';
 import { sendPushNotification } from './pushManager.js';
 import { touchWakelock } from './wakelock.js';
-import { listSessions, listSessionsAsync } from './tmuxManager.js';
+import { listSessions, listSessionsAsync, sanitizeSessionName } from './tmuxManager.js';
 import { AUGMENTED_PATH } from './config.js';
 import { pruneSessionLabels, getSessionLabels, onSessionLabelsChange } from './sessionLabels.js';
-import { isQuotaOverlayOpen, isTasksOverlayOpen, isResumeOverlayOpen, isModelOverlayOpen } from './tuiParser.js';
+import { stripAnsi } from './tui/ansi.js';
+import { classifyScreen, hasActiveSpinner } from './tui/classifier.js';
+
+export { stripAnsi };
 
 // Stores notification state per session: Map<sessionName, 'settled' | 'input' | null>
 const sessionStates = new Map();
@@ -16,6 +19,8 @@ const sessionPrompts = new Map();
 const pendingInputMisses = new Map();
 // Tracks sessions where the user actively dismissed the current prompt notification
 const dismissedPromptSessions = new Set();
+// Tracks most recent Antigravity conversationId per session (from lifecycle hooks)
+const sessionConversationIds = new Map();
 let wssInstance = null;
 let monitorInterval = null;
 let lastSessionsHash = '';
@@ -26,18 +31,6 @@ function getSessionsSignature(sessions) {
 }
 
 /**
- * Strips ANSI escape sequences from terminal text for reliable pattern matching.
- * @param {string} str
- * @returns {string}
- */
-export function stripAnsi(str) {
-  if (!str || typeof str !== 'string') return '';
-  return str
-    .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
-    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '');
-}
-
-/**
  * Detects if the terminal pane has an active thinking/spinner indicator (braille characters like ⣻, ⠋, ⠙)
  * in its active bottom lines.
  * @param {string} paneContent
@@ -45,9 +38,7 @@ export function stripAnsi(str) {
  */
 export function isPaneThinking(paneContent) {
   if (!paneContent || typeof paneContent !== 'string') return false;
-  // Inspect only the bottom 10 lines where active spinners reside
-  const lines = stripAnsi(paneContent).split('\n').slice(-10).join('\n');
-  return /[\u2800-\u28FF]/.test(lines);
+  return hasActiveSpinner(paneContent);
 }
 
 /**
@@ -59,31 +50,63 @@ export function isPaneThinking(paneContent) {
 export function isPaneAwaitingConfirmation(paneContent) {
   if (!paneContent || typeof paneContent !== 'string') return false;
 
-  // Inspect only the bottom 15 lines of the visible pane where active prompts reside
-  const plain = stripAnsi(paneContent);
-  // Do not mistake /quota, /tasks, /resume, or /model TUI overlays for a permission prompt
-  if (isQuotaOverlayOpen(plain) || isTasksOverlayOpen(plain) || isResumeOverlayOpen(plain) || isModelOverlayOpen(plain)) {
+  const screen = classifyScreen(paneContent);
+  if (
+    screen.state === 'idle_prompt' ||
+    screen.state === 'overlay_quota' ||
+    screen.state === 'overlay_tasks_list' ||
+    screen.state === 'overlay_task_output' ||
+    screen.state === 'overlay_resume' ||
+    screen.state === 'overlay_model' ||
+    screen.state === 'overlay_agents' ||
+    screen.state === 'overlay_artifacts' ||
+    screen.state === 'copy_mode' ||
+    screen.state === 'non_agy'
+  ) {
     return false;
   }
-  const lines = plain.split('\n').slice(-15).join('\n');
+  if (screen.state === 'permission_prompt') {
+    return true;
+  }
+
+  // Inspect the full visible pane (stripping box borders and status bar lines)
+  // to support boxed │/┃ prompts and all cursor glyphs [>›❯▶»] consistently with parsePanePrompt()
+  const plain = stripAnsi(paneContent);
+  const stripBoxEdge = (line) => line.replace(/^\s*[│┃]\s?/, '').replace(/\s?[│┃]\s*$/, '');
+  const isStatusLine = (line) =>
+    /Context:\s*\d+%.*Daily Left/i.test(line) ||
+    /^Quota\s+\d+[hd]/i.test(line) ||
+    /Daily\s+Left\b/i.test(line);
+  const paneLines = plain
+    .split('\n')
+    .filter((l) => !isStatusLine(l))
+    .map(stripBoxEdge);
+  const text = paneLines.join('\n');
 
   // Condition 1: Active interactive choice prompt (must have active navigation hint ↑/↓ AND menu choices with selection cursor)
-  const hasNavCursor = /(?:↑\/↓|Navigate\s*·)/.test(lines);
-  const hasMenuChoices = /(?:^|\n)\s*(?:>|\s)\s*1\.\s+\S[\s\S]*?(?:^|\n)\s*(?:>|\s)\s*2\.\s+\S/m.test(lines);
+  const hasNavCursor = /(?:↑\/↓|Navigate\s*·)/.test(text);
+  const hasMenuChoices = /(?:^|\n)\s*(?:[>›❯▶»]|\s)\s*1\.\s+\S[\s\S]*?(?:^|\n)\s*(?:[>›❯▶»]|\s)\s*2\.\s+\S/m.test(text);
   if (hasNavCursor && hasMenuChoices) {
     return true;
   }
 
   // Condition 2: Permission prompt (requires permission header/question AND explicit affirmative + cancellation choices)
-  const hasPermissionHeader = /(?:Requesting|Requires?)\s+permission|Run this command\?|Allow calling this tool\?|Allow access to|Do you want to (?:run|proceed|continue)/i.test(lines);
-  const hasYesChoice = /(?:(?:>|\s)\s*1\.\s*(?:Yes|Allow|Run)|\bYes,\s*(?:run|allow|proceed))\b/i.test(lines);
-  const hasNoChoice = /(?:(?:>|\s)\s*[23]\.\s*(?:No|Cancel|Reject|Deny)|\bNo,\s*cancel)\b/i.test(lines);
+  const hasPermissionHeader = /(?:Requesting|Requires?)\s+permission|Run this command\?|Allow calling this tool\?|Allow access to|Do you want to (?:run|proceed|continue)/i.test(text);
+  const hasYesChoice = /(?:(?:[>›❯▶»]|\s)\s*1\.\s*(?:Yes|Allow|Run)|\bYes,\s*(?:run|allow|proceed))\b/i.test(text);
+  const hasNoChoice = /(?:(?:[>›❯▶»]|\s)\s*[23]\.\s*(?:No|Cancel|Reject|Deny)|\bNo,\s*cancel)\b/i.test(text);
   if (hasPermissionHeader && hasYesChoice && hasNoChoice) {
     return true;
   }
 
-  // Condition 3: Generic interactive CLI prompt waiting at prompt line (e.g. [y/n] or (Y/n))
-  const lastLine = plain.trim().split('\n').pop() || '';
+  // Condition 3: Generic interactive CLI prompt waiting at last non-empty line (e.g. [y/n] or (Y/n))
+  let lastLine = '';
+  for (let i = paneLines.length - 1; i >= 0; i--) {
+    const trimmed = paneLines[i].trim();
+    if (trimmed) {
+      lastLine = trimmed;
+      break;
+    }
+  }
   if (/(?:\[y\/n\]|\([yY]\/[nN]\)|\[[yY]\/[nN]\])\s*$/i.test(lastLine)) {
     return true;
   }
@@ -97,11 +120,10 @@ export function isPaneAwaitingConfirmation(paneContent) {
  * @param {string} label
  * @returns {{ variant: 'approve'|'always'|'deny'|'custom'|'default', isCustomInput: boolean }}
  */
-function classifyPromptOption(num, label) {
-  const lower = label.toLowerCase();
+export function classifyPromptOption(num, label) {
+  const lower = (label || '').toLowerCase();
   const isCustomInput =
-    num === 4 ||
-    /\b(?:tell\s+.*what to do|type\s+(?:something|a\s+response|custom|your)|custom\s+(?:response|reply|instruction)|feedback)\b/i.test(lower);
+    /\b(?:tell\s+.*what to do|type\s+(?:something|a\s+response|custom|your)|custom\s+(?:response|reply|instruction)|other\s*\(\s*type|feedback|provide\s+instructions)\b/i.test(lower);
   if (isCustomInput) {
     return { variant: 'custom', isCustomInput: true };
   }
@@ -192,12 +214,34 @@ export function parsePanePrompt(paneContent) {
     const isChatBoundary = (line) => /^(?:●\s+|▸\s*(?:Thought|Thinking)|[>›❯]\s+\S)/.test(line);
     const isPromptHeaderLine = (line) =>
       /(?:Requesting|Requires?)\s+permission|Run this command\?|Allow (?:calling|editing|writing|reading|access)|Do you want to /i.test(line);
+    const isDiffMarker = (line) =>
+      /^(?:diff --git\s+|index\s+[0-9a-f]+\.\.[0-9a-f]+|---\s+\S|\+\+\+\s+\S|@@\s+[-+0-9,\s]+@@)/.test(line);
+    const isCodeFence = (line) => /^```/.test(line);
 
-    for (let i = firstOptionIdx - 1; i >= Math.max(0, firstOptionIdx - 45); i--) {
+    const headerFloor = Math.max(0, firstOptionIdx - 45);
+    let inDiffOrCode = false;
+    for (let i = firstOptionIdx - 1; i >= headerFloor; i--) {
+      const candidate = stripBoxEdge(plainLines[i]).trim();
+      if (isTopBoxBorder(candidate)) break;
+      if (isDiffMarker(candidate) || isCodeFence(candidate)) {
+        inDiffOrCode = true;
+        break;
+      }
+    }
+
+    let inCodeFence = false;
+    for (let i = firstOptionIdx - 1; i >= headerFloor; i--) {
       const cleanedPlain = stripBoxEdge(plainLines[i]).trim();
       const cleanedRaw = stripAnsiBoxEdge(rawLines[i]).replace(/\s+$/, '');
 
-      if (isChatBoundary(cleanedPlain)) {
+      if (isCodeFence(cleanedPlain)) {
+        inCodeFence = !inCodeFence;
+        headerPlain.unshift(cleanedPlain);
+        headerRaw.unshift(cleanedRaw);
+        continue;
+      }
+
+      if (!inDiffOrCode && !inCodeFence && isChatBoundary(cleanedPlain)) {
         break;
       }
       if (isBottomBoxBorder(cleanedPlain)) {
@@ -218,16 +262,16 @@ export function parsePanePrompt(paneContent) {
       if (isDividerOrBorder(cleanedPlain)) {
         // A horizontal divider inside a prompt often separates the section title (e.g. "Command" / "Edit") or diff from the question.
         // Keep scanning upward if we haven't crossed a divider yet; if we hit a second divider above, stop.
-        if (seenDivider && headerPlain.length > 0) break;
+        if (seenDivider && headerPlain.length > 0 && !inDiffOrCode && !inCodeFence) break;
         seenDivider = true;
         continue;
       }
       if (!cleanedPlain) {
         consecutiveBlanks += 1;
         if (headerPlain.length > 0) {
-          if (consecutiveBlanks >= 2) break;
+          if (!inDiffOrCode && !inCodeFence && consecutiveBlanks >= 2) break;
           // If we already passed the top section divider (e.g. above "Command"), a blank line ends the prompt block
-          if (seenDivider && /^(?:Command|Edit|Write|Read|Bash|Tool)\b/i.test(headerPlain[0])) {
+          if (!inDiffOrCode && !inCodeFence && seenDivider && /^(?:Command|Edit|Write|Read|Bash|Tool)\b/i.test(headerPlain[0])) {
             break;
           }
           headerPlain.unshift('');
@@ -346,8 +390,10 @@ export function parsePanePrompt(paneContent) {
 export function inspectSessionPane(sessionName) {
   return new Promise((resolve) => {
     if (!sessionName) return resolve({ awaiting: false, thinking: false, prompt: null });
-    exec(
-      `tmux capture-pane -e -t "=${sessionName}:" -p`,
+    const sanitized = sanitizeSessionName(sessionName);
+    execFile(
+      'tmux',
+      ['capture-pane', '-e', '-t', `=${sanitized}:`, '-p'],
       { encoding: 'utf-8', timeout: 2500, env: { ...process.env, PATH: AUGMENTED_PATH } },
       (err, stdout) => {
         if (err || !stdout) {
@@ -686,6 +732,10 @@ export function handleLifecycleHookEvent({ event, session, workspacePath, conver
 
   if (!targetSession) return;
 
+  if (conversationId && typeof conversationId === 'string') {
+    sessionConversationIds.set(targetSession, conversationId.trim());
+  }
+
   console.log(`[LifecycleHook] Received event '${event}' for session '${targetSession}' (original: '${session || ''}', workspace: '${workspacePath || ''}')`);
   touchWakelock();
 
@@ -791,6 +841,11 @@ export function getAllNotificationStates() {
     }
   }
   return states;
+}
+
+export function getSessionConversationId(sessionName) {
+  if (!sessionName) return null;
+  return sessionConversationIds.get(sessionName) || null;
 }
 
 /**

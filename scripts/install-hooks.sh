@@ -43,6 +43,18 @@ hooks['agy-babysitter'] = {
       timeout: 2
     }
   ],
+  PostToolUse: [
+    {
+      matcher: '*',
+      hooks: [
+        {
+          type: 'command',
+          command: 'node ${SHARE_DIR}/notify.cjs post_tool_use',
+          timeout: 2
+        }
+      ]
+    }
+  ],
   Stop: [
     {
       type: 'command',

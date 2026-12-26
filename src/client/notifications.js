@@ -621,6 +621,16 @@ function updatePageTitle() {
 
 let clientStreamBuffer = '';
 
+const STATUS_BAR_CHUNK_RE = /Context:\s*\d+%|Daily\s+Left\b|Quota\s+\d+[hd]\b/i;
+const ACTIVE_PROMPT_CHUNK_RE = /↑\/↓|Navigate\s*·|(?:Requesting|Requires?)\s+permission|Run this command\?|Allow calling this tool\?|Allow access to|Do you want to (?:run|proceed|continue)/i;
+const ACTIVE_SPINNER_CUE_RE = /[\u2800-\u28FF]\s*(?:\d+\/\d+\s+steps?|[A-Za-z]+ing\b|Thinking|Working|Running|Reading|Writing|Editing|Searching|Executing|Analyzing|Checking|Building|Testing)/i;
+
+function stripStreamAnsi(str) {
+  return str
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[0-9;?:]*[A-Za-z]/g, '');
+}
+
 /**
  * Called on incoming terminal data
  */
@@ -632,9 +642,12 @@ export function onTerminalDataReceived(data) {
   const s = sessionStates.get(current);
   if (!s || s.notified !== 'input') return;
 
-  // If incoming stream contains braille spinner characters (e.g. ⣻ ⠋ ⠙ etc.),
-  // the agent is actively thinking: clear any stale 'input' notification
-  if (/[\u2800-\u28FF]/.test(data)) {
+  const plain = stripStreamAnsi(data);
+  if (!/[\u2800-\u28FF]/.test(plain)) return;
+  if (STATUS_BAR_CHUNK_RE.test(plain) || ACTIVE_PROMPT_CHUNK_RE.test(plain)) return;
+
+  // Only clear stale 'input' notification when a braille spinner is paired with a thinking/working cue
+  if (ACTIVE_SPINNER_CUE_RE.test(plain)) {
     clearSessionNotification(current);
   }
 }
