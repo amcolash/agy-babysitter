@@ -81,7 +81,18 @@ export function computeDailyLeft(quota7d, atTimestamp = Date.now()) {
   if (dailyLeftDays > totalRemDays) {
     dailyLeftDays = totalRemDays;
   }
-  const dailyPct = dailyLeftDays * 100.0;
+  let dailyPct;
+  if (todayAllowance && todayAllowance > 0) {
+    if (dailyLeftDays <= todayAllowance) {
+      dailyPct = (dailyLeftDays / todayAllowance) * 100.0;
+    } else {
+      const rolloverDays = dailyLeftDays - todayAllowance;
+      dailyPct = 100.0 + rolloverDays * 100.0;
+    }
+  } else {
+    dailyPct = dailyLeftDays * 100.0;
+  }
+  dailyPct = Math.min(700.0, dailyPct);
 
   return {
     percentage: parseFloat(dailyPct.toFixed(2)),

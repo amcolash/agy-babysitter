@@ -22,10 +22,9 @@ const drawerDailyText = document.getElementById('drawer-daily-text');
 const drawer7dBar = document.getElementById('drawer-7d-bar');
 const drawer7dText = document.getElementById('drawer-7d-text');
 
-function getDailyColor(pct, todayAllowance = 1.0) {
-  const rel = todayAllowance && todayAllowance > 0 ? (pct / (todayAllowance * 100)) * 100 : pct;
-  if (rel >= 67) return { bg: 'bg-doom-green', text: 'text-doom-green' };
-  if (rel >= 34) return { bg: 'bg-doom-yellow', text: 'text-doom-yellow' };
+function getDailyColor(pct) {
+  if (pct >= 67) return { bg: 'bg-doom-green', text: 'text-doom-green' };
+  if (pct >= 34) return { bg: 'bg-doom-yellow', text: 'text-doom-yellow' };
   return { bg: 'bg-doom-red', text: 'text-doom-red' };
 }
 
@@ -45,7 +44,7 @@ export function renderQuota(quota) {
   if (dailyLeft && typeof dailyLeft.percentage === 'number') {
     const dailyPct = dailyLeft.percentage;
     const barPct = Math.max(0, Math.min(100, dailyPct));
-    const colors = getDailyColor(dailyPct, dailyLeft.todayAllowance);
+    const colors = getDailyColor(dailyPct);
 
     if (quotaDailyBar) {
       quotaDailyBar.style.width = `${barPct}%`;
