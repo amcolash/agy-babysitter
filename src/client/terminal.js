@@ -1297,9 +1297,78 @@ export function writeTerminal(data) {
   term.write(data);
 }
 
+let inlineInputPreview = null;
+
 export function clearTerminal() {
+  inlineInputPreview = null;
   term.clear();
   if (!isMobileDevice()) term.focus();
+}
+
+/**
+ * Echo buffered keystrokes directly in-place at xterm's current cursor position
+ * while disconnected. Returns true if rendered inline, false if the caller
+ * should fall back to the floating preview pill (e.g. blank screen after reload).
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function renderInlineInputPreview(text) {
+  if (!term || !term.buffer || !term.buffer.active) return false;
+  if (!text) {
+    clearInlineInputPreview();
+    return false;
+  }
+
+  if (!inlineInputPreview) {
+    const buffer = term.buffer.active;
+    const cursorX = buffer.cursorX || 0;
+    const cursorY = buffer.cursorY || 0;
+    const viewportY = buffer.viewportY || 0;
+    const line = buffer.getLine(viewportY + cursorY);
+    const fullLineText = line ? line.translateToString(true) : '';
+
+    // Right after a deploy reload xterm is blank at (0,0) — fall back to pill
+    if (cursorX === 0 && cursorY === 0 && fullLineText.trim() === '') {
+      return false;
+    }
+
+    const tail = line ? line.translateToString(false, cursorX, term.cols) : '';
+    const borderIdx = tail.search(/[│┃]/);
+    const maxCols = borderIdx >= 0 ? borderIdx : Math.max(0, (term.cols || 80) - cursorX);
+    if (maxCols <= 0) {
+      return false;
+    }
+
+    inlineInputPreview = {
+      row: cursorY + 1,
+      col: cursorX + 1,
+      maxCols,
+      originalSlice: tail.slice(0, maxCols).padEnd(maxCols, ' '),
+      lastLen: 0
+    };
+  }
+
+  const { row, col, maxCols, originalSlice, lastLen } = inlineInputPreview;
+  const visibleChars = Array.from(text);
+  const visibleText = visibleChars.length > maxCols
+    ? visibleChars.slice(-maxCols).join('')
+    : text;
+  const visibleLen = Math.min(visibleChars.length, maxCols);
+  const restoreTail = lastLen > visibleLen ? originalSlice.slice(visibleLen, lastLen) : '';
+
+  term.write(`\x1b[${row};${col}H${visibleText}${restoreTail}\x1b[${row};${col + visibleLen}H`);
+  inlineInputPreview.lastLen = visibleLen;
+  return true;
+}
+
+export function clearInlineInputPreview() {
+  if (!inlineInputPreview) return;
+  const { row, col, originalSlice, lastLen } = inlineInputPreview;
+  inlineInputPreview = null;
+  if (lastLen > 0) {
+    const restore = originalSlice.slice(0, lastLen);
+    term.write(`\x1b[${row};${col}H${restore}\x1b[${row};${col}H`);
+  }
 }
 
 export function getRecentTerminalLines(numLines = 25) {

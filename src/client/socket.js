@@ -1,4 +1,4 @@
-import { term, fitAddon, writeTerminal, handleTerminalResize, isMobileDevice, setTerminalInputEnabled } from './terminal.js';
+import { term, fitAddon, writeTerminal, handleTerminalResize, isMobileDevice, setTerminalInputEnabled, renderInlineInputPreview, clearInlineInputPreview } from './terminal.js';
 import { onTerminalDataReceived, clearSessionNotification, handleUserInteraction, markTurnStarted, onSessionConnected, onTerminalResized, handleServerSessionNotification, handleServerSessionNotificationsSync } from './notifications.js';
 import { handleServerSessionsChanged, handleServerSessionLabels, handleServerSessionRenamed, loadSessions } from './sessions.js';
 import { handleServerQuota } from './quota.js';
@@ -6,8 +6,9 @@ import { setFabDisabled, scheduleFabCommandRefresh } from './actions.js';
 import { setInputModalEnabled } from './inputModal.js';
 import { clearAppCacheAndReload } from './settings.js';
 import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState } from './discoveryUI.js';
-import { apiUrl, wsUrl as buildWsUrl, isUsingCustomServer, setActiveServerUrl } from './serverTarget.js';
+import { apiUrl, wsUrl as buildWsUrl, isLocalhostTarget, isUsingCustomServer, setActiveServerUrl } from './serverTarget.js';
 import { authFetch, getAuthToken, clearAuthToken, promptForAuth } from './auth.js';
+import { appendToInputBuffer, clearInputBuffer, consumeInputBuffer, getInputBuffer } from './inputBuffer.js';
 
 // Full-screen Disconnected / Updating State Overlay
 const disconnectedOverlay = document.getElementById('server-disconnected-state');
@@ -16,6 +17,29 @@ const disconnectSubtitle = document.getElementById('disconnect-subtitle');
 const btnRetryConnection = document.getElementById('btn-retry-connection');
 const btnClearCacheReauth = document.getElementById('btn-clear-cache-reauth');
 const btnResetOriginServer = document.getElementById('btn-reset-origin-server');
+const inputBufferPreview = document.getElementById('input-buffer-preview');
+const inputBufferPreviewText = document.getElementById('input-buffer-preview-text');
+
+function renderInputBufferPreview(text) {
+  if (!text) {
+    clearInlineInputPreview();
+    if (inputBufferPreview && inputBufferPreviewText) {
+      inputBufferPreviewText.textContent = '';
+      inputBufferPreview.classList.add('hidden');
+    }
+    return;
+  }
+
+  const renderedInline = renderInlineInputPreview(text);
+  if (!inputBufferPreview || !inputBufferPreviewText) return;
+  if (renderedInline) {
+    inputBufferPreviewText.textContent = '';
+    inputBufferPreview.classList.add('hidden');
+  } else {
+    inputBufferPreviewText.textContent = text;
+    inputBufferPreview.classList.remove('hidden');
+  }
+}
 
 let ws = null;
 let currentSession = null;
@@ -85,6 +109,11 @@ export function isSocketConnected() {
 
 let overlayTimer = null;
 const DISCONNECT_OVERLAY_DELAY_MS = 5000; // 5-second grace period before showing full-screen overlay
+const DISCONNECT_OVERLAY_DELAY_LOCALHOST_MS = 30000; // 30-second grace period on localhost
+
+function getDisconnectOverlayDelayMs() {
+  return isLocalhostTarget() ? DISCONNECT_OVERLAY_DELAY_LOCALHOST_MS : DISCONNECT_OVERLAY_DELAY_MS;
+}
 
 export function isServerUpdatingState() {
   return isServerUpdating;
@@ -135,7 +164,7 @@ export function showDisconnectedOverlay(title, subtitle, options = {}) {
   }
 }
 
-export function scheduleDisconnectedOverlay(title, subtitle, delayMs = DISCONNECT_OVERLAY_DELAY_MS) {
+export function scheduleDisconnectedOverlay(title, subtitle, delayMs = getDisconnectOverlayDelayMs()) {
   if (overlayTimer) return;
   overlayTimer = setTimeout(() => {
     overlayTimer = null;
@@ -218,6 +247,8 @@ export function hideDisconnectedOverlay() {
 
 export function updateStatus(state, message) {
   const isConnected = state === 'connected';
+  const isOverlayVisible = Boolean(disconnectedOverlay && !disconnectedOverlay.classList.contains('hidden'));
+  const allowBufferedTyping = Boolean(currentSession && state === 'connecting' && !isOverlayVisible);
 
   const dots = document.querySelectorAll('.status-dot');
   dots.forEach((dot) => {
@@ -235,8 +266,14 @@ export function updateStatus(state, message) {
   });
 
   setFabDisabled(!isConnected);
-  setTerminalInputEnabled(isConnected);
+  setTerminalInputEnabled(isConnected || allowBufferedTyping);
   setInputModalEnabled(isConnected);
+
+  if (isConnected) {
+    renderInputBufferPreview('');
+  } else {
+    renderInputBufferPreview(getInputBuffer(currentSession));
+  }
 }
 
 export function getCurrentSession() {
@@ -257,6 +294,8 @@ export function clearReconnectTimer() {
 export function disconnectTerminal() {
   clearReconnectTimer();
   clearDisconnectedOverlayTimer();
+  clearInputBuffer();
+  renderInputBufferPreview('');
   stopHeartbeat();
   currentSession = null;
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -406,6 +445,7 @@ export function startPollingServerOnline() {
 // Window online / offline listeners
 if (typeof window !== 'undefined') {
   window.addEventListener('offline', () => {
+    if (isLocalhostTarget()) return;
     updateStatus('disconnected', 'Network offline');
     scheduleDisconnectedOverlay('Network Offline', 'Your device appears to be offline. Reconnecting once connection is restored...', 5000);
   });
@@ -437,14 +477,14 @@ export function scheduleReconnect(sessionName) {
 
   if (isServerUpdating) {
     updateStatus('connecting', 'Reconnecting...');
-    scheduleDisconnectedOverlay('Server Updating...', 'The server is applying updates and restarting. Reconnecting automatically...', 5000);
+    scheduleDisconnectedOverlay('Server Updating...', 'The server is applying updates and restarting. Reconnecting automatically...');
     startPollingServerOnline();
     return;
   }
 
   updateStatus('connecting', targetSession ? `Reconnecting (${targetSession})...` : 'Reconnecting...');
-  // Delay full screen overlay for 5 seconds so brief server restarts happen completely seamlessly without flashing
-  scheduleDisconnectedOverlay('Connecting to Server...', 'Looks like you are disconnected from the server. Attempting to reconnect...', 5000);
+  // Delay full screen overlay so brief server restarts happen seamlessly without flashing
+  scheduleDisconnectedOverlay('Connecting to Server...', 'Looks like you are disconnected from the server. Attempting to reconnect...');
 
   // If disconnected for more than 5 attempts, also start background polling for online/auth recovery
   if (consecutiveDisconnectCount >= 5) {
@@ -564,6 +604,11 @@ export function connectTerminal(sessionName) {
         } else if (payload.type === 'session_attached') {
           hideDisconnectedOverlay();
           updateStatus('connected', `Connected (${payload.session})`);
+          const bufferedInput = consumeInputBuffer(payload.session);
+          if (bufferedInput) {
+            markTurnStarted();
+            ws.send(JSON.stringify({ type: 'input', data: bufferedInput, session: payload.session }));
+          }
           if (!isMobileDevice()) term.focus();
           setTimeout(handleTerminalResize, 100);
           scheduleFabCommandRefresh(150);
@@ -703,10 +748,21 @@ if (typeof window !== 'undefined') {
 }
 
 export function sendInput(data) {
-  if (ws && ws.readyState === WebSocket.OPEN && currentSession) {
+  if (!currentSession) return;
+  if (ws && ws.readyState === WebSocket.OPEN) {
     markTurnStarted();
     ws.send(JSON.stringify({ type: 'input', data, session: currentSession }));
     scheduleFabCommandRefresh(350);
+    return;
+  }
+  const previous = getInputBuffer(currentSession);
+  const next = appendToInputBuffer(currentSession, data);
+  renderInputBufferPreview(next);
+  if (next !== previous) {
+    const label = next.length > 0
+      ? `Reconnecting (${Array.from(next).length} buffered)...`
+      : `Reconnecting (${currentSession})...`;
+    updateStatus('connecting', label);
   }
 }
 

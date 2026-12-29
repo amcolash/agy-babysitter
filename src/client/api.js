@@ -1,5 +1,5 @@
 import { showDisconnectedOverlay, showRateLimitCooldown, isServerUpdatingState, startPollingServerOnline, updateStatus } from './socket.js';
-import { apiUrl, isUsingCustomServer } from './serverTarget.js';
+import { apiUrl, isLocalhostTarget, isUsingCustomServer } from './serverTarget.js';
 import { authFetch, clearAuthToken, promptForAuth } from './auth.js';
 
 /**
@@ -100,7 +100,7 @@ export async function safeFetchJson(url, options = {}) {
     if (err?.isHttpError || silent) {
       throw err;
     }
-    if (!navigator.onLine) {
+    if (!navigator.onLine && !isLocalhostTarget()) {
       updateStatus('disconnected', 'Network offline');
       showDisconnectedOverlay('Network Offline', 'Your device appears to be offline. Reconnecting once connection is restored...');
     } else {

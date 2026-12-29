@@ -889,6 +889,17 @@
 
       </main>
 
+      <!-- Pending Input Buffer Preview (shown while reconnecting with buffered keystrokes) -->
+      <div
+        id="input-buffer-preview"
+        class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-none max-w-[min(90vw,42rem)] w-fit bg-doom-bg-alt/95 backdrop-blur-md border border-doom-yellow/40 rounded-lg px-3 py-2 shadow-2xl shadow-black/75 flex items-center gap-2.5 text-xs"
+        aria-live="polite"
+      >
+        <span class="dot connecting shrink-0"></span>
+        <span class="text-doom-fg-dark shrink-0 font-medium">Queued</span>
+        <span class="font-mono text-doom-fg whitespace-pre-wrap break-all"><span id="input-buffer-preview-text"></span><span class="inline-block w-1.5 h-3.5 bg-doom-yellow/80 align-middle ml-0.5 animate-pulse"></span></span>
+      </div>
+
       <!-- Toast Container -->
       <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
 

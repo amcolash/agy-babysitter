@@ -125,6 +125,7 @@ export function applyTmuxGlobalOptions(sessionName) {
   try {
     const opts = { env: { ...process.env, PATH: AUGMENTED_PATH } };
     execSync('tmux set-option -s escape-time 0 2>/dev/null || true', opts);
+    execSync('tmux set-option -g remain-on-exit on 2>/dev/null || true', opts);
     execSync(`tmux set-environment -g PATH ${JSON.stringify(AUGMENTED_PATH)} 2>/dev/null || true`, opts);
     // Prevent tmux from emitting \033[?12l (cnorm) which disables cursor blinking in xterm
     execSync('tmux set-option -s -a terminal-overrides ",xterm*:cnorm=\\E[?25h" 2>/dev/null || true', opts);
@@ -148,6 +149,7 @@ export function applyTmuxGlobalOptions(sessionName) {
       execSync(`tmux set-option -t ${targetWindow} mouse on 2>/dev/null || true`, opts);
       execSync(`tmux set-option -t ${targetWindow} window-size latest 2>/dev/null || true`, opts);
       execSync(`tmux set-option -t ${targetWindow} status off 2>/dev/null || true`, opts);
+      execSync(`tmux set-option -t ${targetWindow} remain-on-exit on 2>/dev/null || true`, opts);
       execSync(`tmux set-environment -t ${targetSession} AGY_SESSION_NAME ${JSON.stringify(sanitized)} 2>/dev/null || true`, opts);
       execSync(`tmux set-environment -t ${targetSession} PATH ${JSON.stringify(AUGMENTED_PATH)} 2>/dev/null || true`, opts);
     }
@@ -180,17 +182,30 @@ export function createSession({ name = config.DEFAULT_SESSION, cwd, command } = 
   // Ensure global tmux PATH is configured
   applyTmuxGlobalOptions();
 
-  // Create detached tmux session running the target command
-  execSync(
-    `tmux new-session -d -s ${JSON.stringify(sessionName)} -c ${JSON.stringify(targetCwd)} -e AGY_SESSION_NAME=${JSON.stringify(sessionName)} ${JSON.stringify(targetCommand)}`,
-    {
-      env: {
-        ...process.env,
-        PATH: AUGMENTED_PATH,
-        AGY_SESSION_NAME: sessionName
-      }
+  // Create detached tmux session running the target command.
+  // Run via systemd-run so the tmux server lives outside agy-babysitter.service's cgroup
+  // and stopping/restarting the web server cannot affect active sessions.
+  const tmuxCmd = `tmux new-session -d -s ${JSON.stringify(sessionName)} -c ${JSON.stringify(targetCwd)} -e AGY_SESSION_NAME=${JSON.stringify(sessionName)} ${JSON.stringify(targetCommand)}`;
+  const execOpts = {
+    env: {
+      ...process.env,
+      PATH: AUGMENTED_PATH,
+      AGY_SESSION_NAME: sessionName
     }
-  );
+  };
+
+  let startedIsolated = false;
+  try {
+    execSync(
+      `systemd-run --user --wait --collect --quiet --property=KillMode=process --setenv=PATH=${JSON.stringify(AUGMENTED_PATH)} --setenv=AGY_SESSION_NAME=${JSON.stringify(sessionName)} sh -c ${JSON.stringify(tmuxCmd)}`,
+      execOpts
+    );
+    startedIsolated = true;
+  } catch (e) {}
+
+  if (!startedIsolated) {
+    execSync(tmuxCmd, execOpts);
+  }
 
   applyTmuxGlobalOptions(sessionName);
 

@@ -39,13 +39,39 @@ export function normalizeServerUrl(raw) {
   }
 }
 
+function isLocalhostHostname(hostname) {
+  if (!hostname) return false;
+  return (
+    hostname === 'localhost' ||
+    hostname.startsWith('127.') ||
+    hostname === '::1' ||
+    hostname === '[::1]'
+  );
+}
+
 function isLocalhostUrl(urlStr) {
   try {
     const u = new URL(urlStr);
-    return u.hostname === 'localhost' || u.hostname.startsWith('127.');
+    return isLocalhostHostname(u.hostname);
   } catch (e) {
     return false;
   }
+}
+
+/**
+ * Returns true if the active server target (or the current page origin when
+ * using same-origin) points to localhost / loopback.
+ * @returns {boolean}
+ */
+export function isLocalhostTarget() {
+  const active = getActiveServerUrl();
+  if (active) {
+    return isLocalhostUrl(active);
+  }
+  if (typeof window !== 'undefined' && window.location) {
+    return isLocalhostHostname(window.location.hostname);
+  }
+  return false;
 }
 
 /**
