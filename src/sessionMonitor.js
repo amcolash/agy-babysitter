@@ -184,43 +184,82 @@ export function parsePanePrompt(paneContent) {
       .replace(/\s?[│┃]((?:\x1b\[[0-9;]*m)*)\s*$/, '$1');
 
   const optionStartRegex = /^\s*(?:([>›❯▶»])\s*)?(\d+)\.\s+(.+)$/;
-  const options = [];
-  let firstOptionIdx = -1;
+  const isQuestionHeaderLine = (line) => /^\s*\?\s+\S/.test(line);
 
-  // Find the LAST "1. ..." option in the bottom 25 lines so earlier numbered lists in chat output are never matched
-  const searchFloor = Math.max(0, plainLines.length - 25);
-  for (let i = plainLines.length - 1; i >= searchFloor; i--) {
-    const cleaned = stripBoxEdge(plainLines[i]);
-    if (isDividerOrBorder(cleaned) || isNavHint(cleaned) || isStatusLine(cleaned)) continue;
-    const match = cleaned.match(optionStartRegex);
-    if (match && parseInt(match[2], 10) === 1) {
-      firstOptionIdx = i;
-      break;
-    }
-  }
-
-  if (firstOptionIdx !== -1) {
-    for (let i = firstOptionIdx; i < plainLines.length; i++) {
+  const collectOptionGroup = (startIdx) => {
+    const group = [];
+    let endIdx = startIdx;
+    for (let i = startIdx; i < plainLines.length; i++) {
       const cleaned = stripBoxEdge(plainLines[i]);
-      if (isDividerOrBorder(cleaned) || isNavHint(cleaned) || isStatusLine(cleaned)) {
+      if (
+        isDividerOrBorder(cleaned) ||
+        isNavHint(cleaned) ||
+        isStatusLine(cleaned) ||
+        isQuestionHeaderLine(cleaned)
+      ) {
         break;
       }
       const match = cleaned.match(optionStartRegex);
       if (match) {
         const num = parseInt(match[2], 10);
-        options.push({
+        if (group.length > 0 && num <= group[group.length - 1].number) {
+          break;
+        }
+        group.push({
           number: num,
           label: match[3].trim(),
           selected: Boolean(match[1])
         });
-      } else if (options.length > 0) {
+        endIdx = i;
+      } else if (group.length > 0) {
         const trimmed = cleaned.trim();
         if (!trimmed) break;
         // Wrapped continuation of previous option
-        options[options.length - 1].label += ' ' + trimmed;
+        group[group.length - 1].label += ' ' + trimmed;
+        endIdx = i;
+      }
+    }
+    return { options: group, startIdx, endIdx, hasSelected: group.some((o) => o.selected) };
+  };
+
+  // Gather candidate option groups starting with "1. ..." in the bottom 45 lines.
+  // When multiple questions are rendered at once, prefer the last group that has
+  // an active selection cursor ([>›❯▶»]); otherwise fall back to the last group in
+  // the bottom 25 lines so earlier numbered lists in chat output are ignored.
+  const allGroupsFloor = Math.max(0, plainLines.length - 45);
+  const lastGroupFloor = Math.max(0, plainLines.length - 25);
+  const candidateGroups = [];
+  for (let i = allGroupsFloor; i < plainLines.length; i++) {
+    const cleaned = stripBoxEdge(plainLines[i]);
+    if (isDividerOrBorder(cleaned) || isNavHint(cleaned) || isStatusLine(cleaned)) continue;
+    const match = cleaned.match(optionStartRegex);
+    if (match && parseInt(match[2], 10) === 1) {
+      const group = collectOptionGroup(i);
+      if (group.options.length >= 2) {
+        candidateGroups.push(group);
+        i = group.endIdx;
       }
     }
   }
+
+  let chosenGroup = null;
+  for (let i = candidateGroups.length - 1; i >= 0; i--) {
+    if (candidateGroups[i].hasSelected) {
+      chosenGroup = candidateGroups[i];
+      break;
+    }
+  }
+  if (!chosenGroup) {
+    for (let i = candidateGroups.length - 1; i >= 0; i--) {
+      if (candidateGroups[i].startIdx >= lastGroupFloor) {
+        chosenGroup = candidateGroups[i];
+        break;
+      }
+    }
+  }
+
+  const options = chosenGroup ? chosenGroup.options : [];
+  const firstOptionIdx = chosenGroup ? chosenGroup.startIdx : -1;
 
   if (options.length >= 2) {
     // Extract title, reason & context (including ANSI-colored diff blocks) from lines above firstOptionIdx
@@ -298,9 +337,17 @@ export function parsePanePrompt(paneContent) {
         }
         continue;
       }
+      // When scanning upward in a multi-question prompt, stop before an earlier question's numbered options
+      if (!inDiffOrCode && !inCodeFence && headerPlain.length > 0 && optionStartRegex.test(cleanedPlain)) {
+        break;
+      }
       consecutiveBlanks = 0;
       headerPlain.unshift(cleanedPlain);
       headerRaw.unshift(cleanedRaw);
+      // Include the current question's "? ..." header line, then stop so earlier questions aren't pulled in
+      if (!inDiffOrCode && !inCodeFence && isQuestionHeaderLine(cleanedPlain)) {
+        break;
+      }
     }
 
     // Trim leading/trailing blank lines in header
@@ -331,7 +378,18 @@ export function parsePanePrompt(paneContent) {
       const lastIdx = filteredPlain.length - 1;
       const lastLine = filteredPlain[lastIdx];
       const firstLine = filteredPlain[0];
-      if (isPromptHeaderLine(lastLine) || /^(?:Accept\s+this\s+file\s+edit|Apply\s+this\s+edit|Save\s+changes)\?/i.test(lastLine) || /\?$/.test(lastLine)) {
+      if (isQuestionHeaderLine(firstLine)) {
+        // Join a "? ..." question and any wrapped continuation lines into the title
+        const questionLines = [firstLine.replace(/^\s*\?\s+/, '')];
+        let consumeCount = 1;
+        while (consumeCount < filteredPlain.length && filteredPlain[consumeCount].trim()) {
+          questionLines.push(filteredPlain[consumeCount].trim());
+          consumeCount += 1;
+        }
+        title = questionLines.join(' ');
+        filteredPlain.splice(0, consumeCount);
+        filteredRaw.splice(0, consumeCount);
+      } else if (isPromptHeaderLine(lastLine) || /^(?:Accept\s+this\s+file\s+edit|Apply\s+this\s+edit|Save\s+changes)\?/i.test(lastLine) || /\?$/.test(lastLine)) {
         title = lastLine;
         filteredPlain.pop();
         filteredRaw.pop();

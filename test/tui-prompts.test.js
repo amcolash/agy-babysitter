@@ -206,3 +206,71 @@ test('parsePanePrompt preserves diff context containing ---, double blank lines,
   assert.ok(parsed.context.includes('// ● keep this comment in diff context'), 'should preserve ● inside diff');
   assert.ok(parsed.context.includes('\n---\n') || parsed.context.endsWith('\n---'), 'should preserve standalone --- inside diff');
 });
+
+test('parsePanePrompt isolates only the active question when multiple questions are rendered at once', () => {
+  const multiQ1Active = [
+    '? Best pizza topping for coding late at night?',
+    '> 1. (Recommended) Pineapple',
+    '  2. Mushrooms',
+    '  3. Anchovies',
+    '? Tabs or spaces?',
+    '  1. (Recommended) Spaces',
+    '  2. Tabs',
+    '? Preferred debugging beverage?',
+    '  1. (Recommended) Coffee',
+    '  2. Tea',
+    '',
+    '  ↑/↓ Navigate · Enter Select · Esc Cancel',
+    STATUS_BAR
+  ].join('\n');
+
+  const p1 = parsePanePrompt(multiQ1Active);
+  assert.ok(p1);
+  assert.equal(p1.title, 'Best pizza topping for coding late at night?');
+  assert.equal(p1.context, '');
+  assert.deepEqual(
+    p1.options.map((o) => o.label),
+    ['(Recommended) Pineapple', 'Mushrooms', 'Anchovies']
+  );
+
+  const multiQ2Active = [
+    '? Best pizza topping for coding late at night?',
+    '> (Recommended) Pineapple',
+    '? Tabs or spaces?',
+    '> 1. (Recommended) Spaces',
+    '  2. Tabs',
+    '? Preferred debugging beverage?',
+    '  1. (Recommended) Coffee',
+    '  2. Tea',
+    '',
+    '  ↑/↓ Navigate · Enter Select · Esc Cancel',
+    STATUS_BAR
+  ].join('\n');
+
+  const p2 = parsePanePrompt(multiQ2Active);
+  assert.ok(p2);
+  assert.equal(p2.title, 'Tabs or spaces?');
+  assert.equal(p2.context, '');
+  assert.deepEqual(
+    p2.options.map((o) => o.label),
+    ['(Recommended) Spaces', 'Tabs']
+  );
+
+  const wrappedQuestion = [
+    '? Previous question here?',
+    '> First answer',
+    '? What is the best pizza topping',
+    '  for coding late at night?',
+    '> 1. (Recommended) Pineapple',
+    '  2. Mushrooms',
+    '',
+    '  ↑/↓ Navigate · Enter Select · Esc Cancel',
+    STATUS_BAR
+  ].join('\n');
+
+  const pw = parsePanePrompt(wrappedQuestion);
+  assert.ok(pw);
+  assert.equal(pw.title, 'What is the best pizza topping for coding late at night?');
+  assert.equal(pw.context, '');
+  assert.equal(pw.options.length, 2);
+});
