@@ -1878,8 +1878,19 @@
                     <span>Local</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  id="btn-settings-scan-local"
+                  class="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-doom-bg-dark border border-doom-border text-xs text-doom-fg hover:text-doom-fg-light hover:border-doom-blue/60 transition cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span>Scan / Select Local Server</span>
+                </button>
                 <span id="setting-connection-desc" class="text-[11px] text-doom-fg-dark">
-                  Saved in session storage; resets to Online by default.
+                  Auto-switches to your saved local server when available; falls back to Online when away.
                 </span>
               </div>
             </div>

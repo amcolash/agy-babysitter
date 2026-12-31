@@ -6,9 +6,14 @@ import {
   unsubscribeFromPushNotifications,
   sendTestPushNotification
 } from './notifications.js';
-import { getActiveServerUrl, setActiveServerUrl } from './serverTarget.js';
+import {
+  getActiveServerUrl,
+  setActiveServerUrl,
+  getPreferredLocalServer,
+  setPreferredLocalServer
+} from './serverTarget.js';
 import { SCAN_PORT } from './discovery.js';
-import { probeLocalhost, openScanModal, triggerAutoScan } from './discoveryUI.js';
+import { probeQuickLocalServer, openScanModal } from './discoveryUI.js';
 
 const SETTINGS_KEY = 'agy_app_settings';
 
@@ -176,9 +181,14 @@ function syncUiFromSettings() {
         }
       });
       if (lblConnectionDesc) {
-        lblConnectionDesc.textContent = activeUrl
-          ? `Using ${activeUrl} for this session (resets to Online on new session).`
-          : `Using online origin (${window.location.origin}). Local is saved for this session only.`;
+        const preferredUrl = getPreferredLocalServer();
+        if (activeUrl) {
+          lblConnectionDesc.textContent = `Connected locally to ${activeUrl}. Auto-switches here when available; falls back to Online when away.`;
+        } else if (preferredUrl) {
+          lblConnectionDesc.textContent = `Using online origin (${window.location.origin}). Will auto-switch to ${preferredUrl} when available.`;
+        } else {
+          lblConnectionDesc.textContent = `Using online origin (${window.location.origin}). Select Local to connect and auto-switch when available.`;
+        }
       }
     }
   }
@@ -388,42 +398,42 @@ export function initSettings() {
     });
   }
 
-  // Connection mode buttons (Online / Local, saved in sessionStorage)
+  // Connection mode buttons (Online / Local, remembers preferred local server for future auto-switch)
   connectionModeButtons.forEach((btn) => {
     btn.addEventListener('click', async () => {
       const mode = btn.dataset.connectionMode;
       const activeUrl = getActiveServerUrl();
       if (mode === 'online') {
-        if (!activeUrl) return;
+        const hadPreferred = Boolean(getPreferredLocalServer());
+        if (!activeUrl && !hadPreferred) return;
+        setPreferredLocalServer('');
         setActiveServerUrl('');
-        showToast('Switching to Online...', 'info');
-        setTimeout(() => window.location.reload(), 200);
+        if (activeUrl) {
+          showToast('Switching to Online...', 'info');
+          setTimeout(() => window.location.reload(), 200);
+        } else {
+          syncSettingsUI();
+          showToast('Auto-switch to Local disabled.', 'info');
+        }
         return;
       }
 
       if (mode === 'local') {
         if (activeUrl) return;
-        if (isMobileDevice()) {
-          closeSettingsModal();
-          openScanModal({ sessionOnly: true });
-          triggerAutoScan({ showToastOnFail: true });
-          return;
-        }
         connectionModeButtons.forEach((b) => { b.disabled = true; });
         const origText = btn.textContent;
         btn.textContent = 'Checking...';
         try {
-          const res = await probeLocalhost(1200);
+          const res = await probeQuickLocalServer(1400);
           if (res) {
             const target = res.baseUrl || `http://localhost:${SCAN_PORT}`;
+            setPreferredLocalServer(target);
             setActiveServerUrl(target, { sessionOnly: true });
-            showToast('Switching to Local (this session)...', 'info');
+            showToast(`Switching to Local (${res.hostPort})...`, 'info');
             setTimeout(() => window.location.reload(), 200);
             return;
           }
-          closeSettingsModal();
-          openScanModal({ sessionOnly: true });
-          triggerAutoScan({ showToastOnFail: true });
+          showToast('No known local server reachable. Tap "Scan / Select Local Server" to scan.', 'info');
         } finally {
           btn.textContent = origText;
           connectionModeButtons.forEach((b) => { b.disabled = false; });
@@ -431,6 +441,15 @@ export function initSettings() {
       }
     });
   });
+
+  // Explicit Scan / Select Local Server button in Settings
+  const btnSettingsScanLocal = document.getElementById('btn-settings-scan-local');
+  if (btnSettingsScanLocal) {
+    btnSettingsScanLocal.addEventListener('click', () => {
+      closeSettingsModal();
+      openScanModal({ sessionOnly: true });
+    });
+  }
 
   // Clear Service Worker & App Cache
   const btnClearSwCache = document.getElementById('btn-clear-sw-cache');

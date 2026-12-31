@@ -7,7 +7,6 @@
  * the origin, then falls back to HTTP (port 8080) if HTTPS is unavailable.
  */
 
-import { getAuthHeaders } from './auth.js';
 import {
   SCAN_PORT,
   HTTPS_SCAN_PORT,
@@ -23,6 +22,43 @@ export {
   normalizeSavedServer,
   buildProbeCandidates
 };
+
+/**
+ * Resolve as soon as the first promise in the iterable produces a truthy value,
+ * or resolve to null once all promises settle without a truthy value.
+ * @template T
+ * @param {Array<Promise<T>>} promises
+ * @returns {Promise<T | null>}
+ */
+function firstTruthy(promises) {
+  if (!promises || promises.length === 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let remaining = promises.length;
+    let settled = false;
+    for (const p of promises) {
+      Promise.resolve(p)
+        .then((val) => {
+          if (!settled && val) {
+            settled = true;
+            resolve(val);
+            return;
+          }
+          remaining -= 1;
+          if (!settled && remaining === 0) {
+            settled = true;
+            resolve(null);
+          }
+        })
+        .catch(() => {
+          remaining -= 1;
+          if (!settled && remaining === 0) {
+            settled = true;
+            resolve(null);
+          }
+        });
+    }
+  });
+}
 
 const STORAGE_KEY_KNOWN_SERVERS = 'agy_known_local_servers';
 const STORAGE_KEY_CUSTOM_SUBNET = 'agy_custom_subnet';
@@ -138,12 +174,11 @@ export async function probeOrigin(originUrl, timeoutMs = PING_TIMEOUT_MS, option
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   // Method 1: Try fetch JSON with CORS / Private Network Access headers
+  // /api/discovery is unauthenticated, so keep the request simple for fast LAN probing.
   try {
     const res = await fetch(`${baseUrl}/api/discovery`, {
       method: 'GET',
       mode: 'cors',
-      credentials: 'include',
-      headers: getAuthHeaders(),
       cache: 'no-store',
       signal: controller.signal
     });
@@ -235,6 +270,41 @@ export async function probeServer(target, timeoutMs = PING_TIMEOUT_MS, options =
 }
 
 /**
+ * Probe a list of candidate origins concurrently and return the first one that responds.
+ * Cancels remaining in-flight probes as soon as a server is found.
+ * @param {string[]} origins
+ * @param {number} [timeoutMs]
+ * @param {{ signal?: AbortSignal, skipSave?: boolean }} [options]
+ * @returns {Promise<{ hostPort: string, baseUrl: string, protocol: string, hostname?: string|null, app: string, viaFetch: boolean } | null>}
+ */
+export async function probeFirstAvailable(origins, timeoutMs = PING_TIMEOUT_MS, options = {}) {
+  const unique = [...new Set((origins || []).filter(Boolean))];
+  if (unique.length === 0) return null;
+
+  const localController = new AbortController();
+  const onParentAbort = () => localController.abort();
+  if (options.signal) {
+    if (options.signal.aborted) return null;
+    options.signal.addEventListener('abort', onParentAbort, { once: true });
+  }
+
+  try {
+    const found = await firstTruthy(
+      unique.map((origin) => probeOrigin(origin, timeoutMs, {
+        signal: localController.signal,
+        skipSave: options.skipSave
+      }))
+    );
+    localController.abort();
+    return found;
+  } finally {
+    if (options.signal) {
+      options.signal.removeEventListener('abort', onParentAbort);
+    }
+  }
+}
+
+/**
  * Stop any currently running background scan.
  */
 export function cancelScan() {
@@ -300,10 +370,7 @@ export async function runLocalScan(options = {}) {
     if (httpsCandidates.length > 0) {
       if (signal.aborted) return null;
       onProgress('Checking known servers (HTTPS)...', httpsCandidates[0]);
-      const httpsResults = await Promise.all(
-        httpsCandidates.map((origin) => probeOrigin(origin, 1200, { signal }))
-      );
-      const httpsFound = httpsResults.find(Boolean);
+      const httpsFound = await probeFirstAvailable(httpsCandidates, 1800, { signal });
       if (httpsFound) {
         isScanningActive = false;
         return httpsFound;
@@ -313,10 +380,7 @@ export async function runLocalScan(options = {}) {
     if (httpCandidates.length > 0) {
       if (signal.aborted) return null;
       onProgress('Checking known servers (HTTP fallback)...', httpCandidates[0]);
-      const httpResults = await Promise.all(
-        httpCandidates.map((origin) => probeOrigin(origin, 1000, { signal }))
-      );
-      const httpFound = httpResults.find(Boolean);
+      const httpFound = await probeFirstAvailable(httpCandidates, 1000, { signal });
       if (httpFound) {
         isScanningActive = false;
         return httpFound;

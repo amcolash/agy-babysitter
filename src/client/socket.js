@@ -6,7 +6,7 @@ import { setFabDisabled, scheduleFabCommandRefresh } from './actions.js';
 import { setInputModalEnabled } from './inputModal.js';
 import { clearAppCacheAndReload } from './settings.js';
 import { scheduleAutoScan, clearAutoScanTimer, resetDiscoveryState } from './discoveryUI.js';
-import { apiUrl, wsUrl as buildWsUrl, isLocalhostTarget, isUsingCustomServer, setActiveServerUrl } from './serverTarget.js';
+import { apiUrl, wsUrl as buildWsUrl, isLocalhostTarget, isUsingCustomServer, setActiveServerUrl, setSkipAutoLocalForSession } from './serverTarget.js';
 import { authFetch, getAuthToken, clearAuthToken, promptForAuth } from './auth.js';
 import { appendToInputBuffer, clearInputBuffer, consumeInputBuffer, getInputBuffer } from './inputBuffer.js';
 
@@ -98,6 +98,7 @@ if (btnClearCacheReauth) {
 if (btnResetOriginServer) {
   btnResetOriginServer.addEventListener('click', (e) => {
     e.preventDefault();
+    setSkipAutoLocalForSession(true);
     setActiveServerUrl('');
     window.location.reload();
   });

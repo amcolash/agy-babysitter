@@ -5,6 +5,8 @@
  */
 
 const STORAGE_KEY_ACTIVE_SERVER = 'agy_active_server_url';
+const STORAGE_KEY_PREFERRED_LOCAL = 'agy_preferred_local_server';
+const STORAGE_KEY_SKIP_AUTO_LOCAL = 'agy_skip_auto_local';
 
 /**
  * Normalize a server target into an origin URL (e.g. "http://192.168.1.50:8080").
@@ -121,6 +123,7 @@ export function setActiveServerUrl(url, options = {}) {
     if (normalized) {
       if (options.sessionOnly && typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem(STORAGE_KEY_ACTIVE_SERVER, normalized);
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
       } else {
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
@@ -134,6 +137,81 @@ export function setActiveServerUrl(url, options = {}) {
       localStorage.removeItem(STORAGE_KEY_ACTIVE_SERVER);
     }
   } catch (e) {}
+}
+
+/**
+ * Remember a preferred local server URL (persisted in localStorage) so future
+ * visits automatically switch to it whenever it is reachable, while falling back
+ * to the online origin when away from home.
+ * Only allows safe in-place targets (https:// or localhost on HTTPS origins).
+ * Pass "" to clear the saved preference.
+ * @param {string} url
+ */
+export function setPreferredLocalServer(url) {
+  try {
+    const normalized = normalizeServerUrl(url);
+    if (!normalized) {
+      localStorage.removeItem(STORAGE_KEY_PREFERRED_LOCAL);
+      return;
+    }
+    const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    if (isHttpsOrigin && normalized.startsWith('http://') && !isLocalhostUrl(normalized)) {
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY_PREFERRED_LOCAL, normalized);
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(STORAGE_KEY_SKIP_AUTO_LOCAL);
+    }
+  } catch (e) {}
+}
+
+/**
+ * Retrieve the remembered preferred local server URL, or "" if none is set.
+ * @returns {string}
+ */
+export function getPreferredLocalServer() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_PREFERRED_LOCAL) || '';
+    const normalized = normalizeServerUrl(raw);
+    if (!normalized) return '';
+    const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    if (isHttpsOrigin && normalized.startsWith('http://') && !isLocalhostUrl(normalized)) {
+      localStorage.removeItem(STORAGE_KEY_PREFERRED_LOCAL);
+      return '';
+    }
+    return normalized;
+  } catch (e) {
+    return '';
+  }
+}
+
+/**
+ * Temporarily skip auto-switching to local for the current browser session
+ * (e.g. when clicking "Switch back to Tunnel / Origin" while disconnected)
+ * without forgetting the saved preferred local server for future sessions.
+ * @param {boolean} skip
+ */
+export function setSkipAutoLocalForSession(skip) {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (skip) {
+      sessionStorage.setItem(STORAGE_KEY_SKIP_AUTO_LOCAL, '1');
+    } else {
+      sessionStorage.removeItem(STORAGE_KEY_SKIP_AUTO_LOCAL);
+    }
+  } catch (e) {}
+}
+
+/**
+ * Returns true if auto-switching to local is suppressed for this session.
+ * @returns {boolean}
+ */
+export function isAutoLocalSkippedForSession() {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(STORAGE_KEY_SKIP_AUTO_LOCAL) === '1';
+  } catch (e) {
+    return false;
+  }
 }
 
 /**

@@ -1,16 +1,27 @@
 import {
   SCAN_PORT,
   HTTPS_SCAN_PORT,
+  DEFAULT_LOCAL_HOSTS,
+  buildProbeCandidates,
   getSavedServers,
   saveDiscoveredServer,
   getCustomSubnet,
   saveCustomSubnet,
+  probeOrigin,
+  probeFirstAvailable,
   probeServer,
   runLocalScan,
   cancelScan
 } from './discovery.js';
 import { showToast } from './toast.js';
-import { setActiveServerUrl, isUsingCustomServer } from './serverTarget.js';
+import {
+  getActiveServerUrl,
+  setActiveServerUrl,
+  getPreferredLocalServer,
+  setPreferredLocalServer,
+  isAutoLocalSkippedForSession,
+  isUsingCustomServer
+} from './serverTarget.js';
 import { isMobileDevice } from './terminal.js';
 
 // Elements on the Disconnected Overlay
@@ -165,7 +176,8 @@ export function connectToLocalTarget(hostPortOrUrl, options = {}) {
   const canConnectInPlace = !isHttpsPage || isLocalhost || isHttpsTarget;
 
   if (canConnectInPlace) {
-    setActiveServerUrl(baseUrl, { sessionOnly: Boolean(options.sessionOnly) });
+    setPreferredLocalServer(baseUrl);
+    setActiveServerUrl(baseUrl, { sessionOnly: true });
     showToast(`Connecting PWA client to ${hostPort}...`, 'info');
     setTimeout(() => {
       window.location.reload();
@@ -353,6 +365,95 @@ export async function probeLocalhost(timeoutMs = 800) {
       hostname: null,
       app: 'agy-babysitter'
     };
+  }
+
+  return null;
+}
+
+/**
+ * Quickly probe known/preferred local HTTPS servers (plus localhost on desktop)
+ * so tapping "Local" in Settings switches in one click when available.
+ * @param {number} [timeoutMs]
+ * @returns {Promise<{ hostPort: string, baseUrl: string, protocol: string, hostname?: string|null } | null>}
+ */
+export async function probeQuickLocalServer(timeoutMs = 1200) {
+  const preferred = getPreferredLocalServer();
+  const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const rawTargets = [
+    preferred,
+    ...(!isMobileDevice() ? ['localhost'] : []),
+    ...getSavedServers(),
+    ...DEFAULT_LOCAL_HOSTS
+  ].filter(Boolean);
+
+  const httpsOrigins = [];
+  const httpOrigins = [];
+  for (const target of rawTargets) {
+    for (const candidate of buildProbeCandidates(target)) {
+      if (candidate.startsWith('https://')) {
+        httpsOrigins.push(candidate);
+      } else if (!isHttpsPage || isLocalhostAddress(candidate)) {
+        httpOrigins.push(candidate);
+      }
+    }
+  }
+
+  const httpsHit = await probeFirstAvailable(httpsOrigins, timeoutMs);
+  if (httpsHit) return httpsHit;
+
+  if (!isMobileDevice()) {
+    const localHit = await probeLocalhost(Math.min(timeoutMs, 900));
+    if (localHit) return localHit;
+  }
+
+  if (httpOrigins.length > 0) {
+    return probeFirstAvailable(httpOrigins, Math.min(timeoutMs, 900));
+  }
+  return null;
+}
+
+/**
+ * Called during app boot before opening API/WebSocket connections.
+ * If the user previously selected a local server, quickly checks whether it is
+ * reachable and switches to it automatically without a reload — falling back
+ * cleanly to the online origin when away from home.
+ * @param {number} [timeoutMs]
+ * @returns {Promise<{ hostPort: string, baseUrl: string } | null>}
+ */
+export async function resolvePreferredLocalServer(timeoutMs = 1000) {
+  if (typeof window === 'undefined') return null;
+  if (isLocalhostAddress(window.location.host)) return null;
+  if (isAutoLocalSkippedForSession()) return null;
+
+  const activeUrl = getActiveServerUrl();
+  const preferred = getPreferredLocalServer();
+
+  // If a session active server is already set, verify it's still reachable on reload;
+  // if we left home, automatically fall back to the online origin.
+  if (activeUrl) {
+    if (!preferred) return null;
+    const stillUp = await probeOrigin(activeUrl, Math.max(timeoutMs, 1400), { skipSave: true });
+    if (stillUp) {
+      return stillUp;
+    }
+    setActiveServerUrl('');
+    showToast('Local server unreachable — falling back to Online', 'info');
+    return null;
+  }
+
+  if (!preferred) return null;
+
+  const isHttpsPage = window.location.protocol === 'https:';
+  const savedHttps = getSavedServers()
+    .flatMap((s) => buildProbeCandidates(s))
+    .filter((u) => u.startsWith('https://') || (!isHttpsPage && u.startsWith('http://')) || isLocalhostAddress(u));
+
+  const candidates = [preferred, ...savedHttps];
+  const found = await probeFirstAvailable(candidates, timeoutMs, { skipSave: true });
+  if (found) {
+    setActiveServerUrl(found.baseUrl, { sessionOnly: true });
+    showToast(`Switched to local server (${found.hostPort})`, 'success');
+    return found;
   }
 
   return null;

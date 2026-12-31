@@ -4,6 +4,11 @@ import {
   isLocalhostTarget,
   normalizeServerUrl,
   getActiveServerUrl,
+  setActiveServerUrl,
+  getPreferredLocalServer,
+  setPreferredLocalServer,
+  setSkipAutoLocalForSession,
+  isAutoLocalSkippedForSession,
   wsUrl
 } from '../src/client/serverTarget.js';
 
@@ -95,5 +100,35 @@ describe('HTTPS local server targets', () => {
     });
     assert.equal(getActiveServerUrl(), 'https://192.168.1.106:8081');
     assert.equal(wsUrl('/ws?session=main'), 'wss://192.168.1.106:8081/ws?session=main');
+  });
+
+  it('persists preferred local HTTPS server and rejects insecure LAN HTTP on HTTPS origin', () => {
+    setEnv({ origin: 'https://agy.example.com' });
+    setPreferredLocalServer('https://192.168.1.106:8081');
+    assert.equal(getPreferredLocalServer(), 'https://192.168.1.106:8081');
+
+    // Insecure LAN HTTP should not overwrite an HTTPS preference on an HTTPS origin
+    setPreferredLocalServer('http://192.168.1.106:8080');
+    assert.equal(getPreferredLocalServer(), 'https://192.168.1.106:8081');
+
+    // Setting session skip flag does not clear the persisted preference
+    setSkipAutoLocalForSession(true);
+    assert.equal(isAutoLocalSkippedForSession(), true);
+    assert.equal(getPreferredLocalServer(), 'https://192.168.1.106:8081');
+
+    // Re-setting preferred local clears the session skip flag
+    setPreferredLocalServer('https://cachyos-x8664.local:8081');
+    assert.equal(isAutoLocalSkippedForSession(), false);
+    assert.equal(getPreferredLocalServer(), 'https://cachyos-x8664.local:8081');
+
+    // Clearing active server with sessionOnly clears any stale localStorage active URL too
+    setActiveServerUrl('https://192.168.1.106:8081');
+    setActiveServerUrl('https://cachyos-x8664.local:8081', { sessionOnly: true });
+    assert.equal(globalThis.localStorage.getItem('agy_active_server_url'), null);
+    assert.equal(getActiveServerUrl(), 'https://cachyos-x8664.local:8081');
+
+    // Explicitly clearing preference removes it
+    setPreferredLocalServer('');
+    assert.equal(getPreferredLocalServer(), '');
   });
 });
