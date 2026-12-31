@@ -105,6 +105,18 @@ export function formatDisplayPath(fullPath) {
   return fullPath;
 }
 
+function resolveProjectPath(envValue, defaultRelative) {
+  if (envValue) {
+    return resolveTilde(envValue);
+  }
+  const candidates = [
+    path.resolve(process.cwd(), defaultRelative),
+    path.resolve(__dirname, '..', defaultRelative),
+    path.resolve(__dirname, '..', '..', defaultRelative)
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+}
+
 function parseAllowedDirectories(raw) {
   if (!raw) {
     return [
@@ -131,6 +143,12 @@ function parseAllowedDirectories(raw) {
 }
 
 export const PORT = parseInt(process.env.PORT, 10) || 8080;
+export const HTTPS_PORT = process.env.HTTPS_PORT !== undefined
+  ? (parseInt(process.env.HTTPS_PORT, 10) || 0)
+  : 8081;
+export const HTTPS_ENABLED = process.env.HTTPS_ENABLED !== 'false' && HTTPS_PORT > 0;
+export const TLS_CERT_PATH = resolveProjectPath(process.env.TLS_CERT_PATH, 'certs/cert.pem');
+export const TLS_KEY_PATH = resolveProjectPath(process.env.TLS_KEY_PATH, 'certs/key.pem');
 export const HOST = process.env.HOST || '0.0.0.0';
 export const DEFAULT_SESSION = process.env.DEFAULT_SESSION || 'agy-main';
 export const DEFAULT_COMMAND = process.env.DEFAULT_COMMAND || 'agy';
@@ -144,6 +162,10 @@ export const AUTH_PASSWORD = process.env.AUTH_PASSWORD || '';
 
 export default {
   PORT,
+  HTTPS_PORT,
+  HTTPS_ENABLED,
+  TLS_CERT_PATH,
+  TLS_KEY_PATH,
   HOST,
   DEFAULT_SESSION,
   DEFAULT_COMMAND,

@@ -11,6 +11,9 @@ dist-ssr/
 .env.local
 .env.*.local
 
+# Local TLS certificates & private keys
+certs/
+
 # Logs
 logs/
 *.log

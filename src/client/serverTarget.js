@@ -19,12 +19,13 @@ export function normalizeServerUrl(raw) {
 
   if (!/^https?:\/\//i.test(trimmed)) {
     const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const hasHttpsPort = /:(443|8081)$/.test(trimmed);
     const isLocalHostOrIp =
       trimmed.startsWith('localhost') ||
       trimmed.startsWith('127.') ||
       /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(trimmed) ||
       trimmed.includes('.local');
-    const scheme = isLocalHostOrIp || !isHttpsOrigin ? 'http://' : 'https://';
+    const scheme = hasHttpsPort ? 'https://' : (isLocalHostOrIp || !isHttpsOrigin ? 'http://' : 'https://');
     trimmed = `${scheme}${trimmed}`;
   }
 

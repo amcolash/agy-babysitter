@@ -19,26 +19,46 @@ const SERVER_BOOT_TIME = Date.now();
 
 /**
  * Sets up WebSocket server for terminal streaming and control actions
- * @param {import('http').Server} server 
+ * Accepts a single HTTP/HTTPS server or an array of servers so both HTTP and HTTPS share one WSS instance.
+ * @param {import('http').Server | import('https').Server | Array<import('http').Server | import('https').Server>} servers
  * @returns {WebSocketServer}
  */
-export function setupWebSocketServer(server) {
-  const wss = new WebSocketServer({
-    server,
-    path: '/ws',
-    verifyClient: (info, cb) => {
-      if (isRequestAuthenticated(info.req)) {
-        cb(true);
+export function setupWebSocketServer(servers) {
+  const serverList = (Array.isArray(servers) ? servers : [servers]).filter(Boolean);
+  const wss = new WebSocketServer({ noServer: true });
+
+  for (const httpOrHttpsServer of serverList) {
+    httpOrHttpsServer.on('upgrade', (req, socket, head) => {
+      let pathname = '';
+      try {
+        pathname = new URL(req.url, 'http://localhost').pathname;
+      } catch (e) {
+        socket.destroy();
         return;
       }
-      const blockStatus = getAuthBlockStatus(info.req);
-      if (blockStatus.blocked) {
-        cb(false, 429, 'Too Many Requests', { 'Retry-After': String(blockStatus.retryAfterSeconds) });
+      if (pathname !== '/ws') {
+        socket.destroy();
         return;
       }
-      cb(false, 401, 'Unauthorized');
-    }
-  });
+
+      if (!isRequestAuthenticated(req)) {
+        const blockStatus = getAuthBlockStatus(req);
+        if (blockStatus.blocked) {
+          socket.write(
+            `HTTP/1.1 429 Too Many Requests\r\nRetry-After: ${blockStatus.retryAfterSeconds}\r\nConnection: close\r\n\r\n`
+          );
+        } else {
+          socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        }
+        socket.destroy();
+        return;
+      }
+
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req);
+      });
+    });
+  }
 
   // Periodic heartbeat interval to keep intermediate proxies (Cloudflare, Nginx, Caddy, mobile NAT) alive
   const HEARTBEAT_INTERVAL_MS = 25000;

@@ -1968,9 +1968,9 @@
           <!-- Modal Body -->
           <div class="modal-body overflow-y-auto space-y-4 py-1 flex-1 text-xs">
             <p class="text-doom-fg">
-              Scan your local Wi-Fi network (Airbnb, friend's house, or coffee shop) to find your agy-babysitter server.
+              Scan your local Wi-Fi network to find your agy-babysitter server.
               <span class="block mt-1 text-[11px] text-doom-fg-dark">
-                Note: Browsers block scanning local HTTP subnets from HTTPS pages. If connected via a remote tunnel, use Direct IP Connect below to switch to your local server.
+                Checks HTTPS (port 8081) first so the PWA stays in-app without leaving the page, then falls back to HTTP (port 8080).
               </span>
             </p>
 
@@ -1981,7 +1981,7 @@
                 <input
                   type="text"
                   id="input-direct-ip"
-                  placeholder="e.g. localhost:8080 or 192.168.1.50"
+                  placeholder="e.g. cachyos-x8664.local or 192.168.1.106"
                   class="flex-1 bg-doom-bg-alt border border-doom-border focus:border-doom-blue rounded-md px-3 py-1.5 text-xs text-doom-fg-light outline-none font-mono"
                 />
                 <button

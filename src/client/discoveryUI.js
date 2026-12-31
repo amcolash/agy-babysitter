@@ -1,5 +1,6 @@
 import {
   SCAN_PORT,
+  HTTPS_SCAN_PORT,
   getSavedServers,
   saveDiscoveredServer,
   getCustomSubnet,
@@ -67,6 +68,18 @@ export function closeScanModal() {
   }
 }
 
+function isLocalhostAddress(value) {
+  if (!value) return false;
+  const hostPort = String(value).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return (
+    hostPort === 'localhost' ||
+    hostPort.startsWith('localhost:') ||
+    hostPort.startsWith('127.') ||
+    hostPort === '[::1]' ||
+    hostPort.startsWith('[::1]:')
+  );
+}
+
 function renderKnownServers() {
   if (!knownServersList) return;
   const servers = getSavedServers();
@@ -76,12 +89,19 @@ function renderKnownServers() {
   }
 
   knownServersList.innerHTML = servers
-    .map(
-      (srv) => `
+    .map((srv) => {
+      const isHttps = /^https:\/\//i.test(srv);
+      const displayHost = srv.replace(/^https?:\/\//i, '');
+      const badgeClass = isHttps
+        ? 'bg-doom-green/15 text-doom-green border-doom-green/40'
+        : 'bg-doom-bg-alt text-doom-fg-dark border-doom-border';
+      const badgeLabel = isHttps ? 'HTTPS' : 'HTTP';
+      return `
     <div class="flex items-center justify-between p-2 rounded-lg bg-doom-bg-dark border border-doom-border hover:border-doom-blue/50 transition">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="w-2 h-2 rounded-full bg-doom-blue shrink-0"></span>
-        <span class="font-mono text-xs text-doom-fg-light truncate">${srv}</span>
+        <span class="w-2 h-2 rounded-full ${isHttps ? 'bg-doom-green' : 'bg-doom-blue'} shrink-0"></span>
+        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold border ${badgeClass} shrink-0">${badgeLabel}</span>
+        <span class="font-mono text-xs text-doom-fg-light truncate">${displayHost}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button
@@ -93,8 +113,8 @@ function renderKnownServers() {
         </button>
       </div>
     </div>
-  `
-    )
+  `;
+    })
     .join('');
 
   knownServersList.querySelectorAll('.btn-probe-server').forEach((btn) => {
@@ -106,7 +126,8 @@ function renderKnownServers() {
       if (res) {
         connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch, sessionOnly: preferSessionOnly });
       } else {
-        if (window.location.protocol === 'https:' && (target.includes('.') || target.includes('localhost'))) {
+        const isExplicitHttps = /^https:\/\//i.test(target);
+        if (!isExplicitHttps && window.location.protocol === 'https:' && (target.includes('.') || target.includes('localhost'))) {
           showToast(`Direct probe blocked by browser HTTPS. Opening ${target}...`, 'info');
           connectToLocalTarget(target, { viaFetch: false, sessionOnly: preferSessionOnly });
           return;
@@ -124,20 +145,22 @@ function renderKnownServers() {
 
 /**
  * Connect to the local/custom server target.
- * Uses in-place client-first connection when CORS/mixed-content allows it,
+ * Uses in-place client-first connection when CORS/mixed-content allows it (HTTPS targets or localhost),
  * or falls back to top-level HTTP navigation if blocked by HTTPS mixed-content.
- * @param {string} hostPortOrUrl e.g. "localhost:8080" or "http://192.168.1.150:8080"
- * @param {{ viaFetch?: boolean }} [options]
+ * @param {string} hostPortOrUrl e.g. "https://cachyos-x8664.local:8081" or "http://192.168.1.106:8080"
+ * @param {{ viaFetch?: boolean, sessionOnly?: boolean }} [options]
  */
 export function connectToLocalTarget(hostPortOrUrl, options = {}) {
   if (!hostPortOrUrl) return;
-  const hasScheme = /^https?:\/\//i.test(hostPortOrUrl);
-  const hostPort = hostPortOrUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-  const baseUrl = hasScheme ? hostPortOrUrl.replace(/\/+$/, '') : `http://${hostPort}`;
-  saveDiscoveredServer(hostPort);
+  const trimmed = hostPortOrUrl.trim().replace(/\/+$/, '');
+  const hasScheme = /^https?:\/\//i.test(trimmed);
+  const hostPort = trimmed.replace(/^https?:\/\//i, '');
+  const defaultScheme = /:(443|8081)$/.test(hostPort) ? 'https://' : 'http://';
+  const baseUrl = hasScheme ? trimmed : `${defaultScheme}${hostPort}`;
+  saveDiscoveredServer(baseUrl);
 
   const isHttpsPage = window.location.protocol === 'https:';
-  const isLocalhost = hostPort === 'localhost' || hostPort.startsWith('localhost:') || hostPort.startsWith('127.');
+  const isLocalhost = isLocalhostAddress(hostPort);
   const isHttpsTarget = baseUrl.startsWith('https://');
   const canConnectInPlace = !isHttpsPage || isLocalhost || isHttpsTarget;
 
@@ -169,7 +192,7 @@ function handleServerFound(server) {
   if (localScanStatusBox) localScanStatusBox.classList.add('hidden');
   if (modalScanStatusBox) modalScanStatusBox.classList.add('hidden');
 
-  const isLocalhost = server.hostPort === 'localhost' || server.hostPort.startsWith('localhost:');
+  const isLocalhost = isLocalhostAddress(server.baseUrl || server.hostPort);
 
   // Automatically reconnect if localhost is found
   if (isLocalhost) {
@@ -183,10 +206,13 @@ function handleServerFound(server) {
   }
 
   // Non-localhost targets (mDNS, LAN subnets, etc.) should not be automatic
+  const isHttps = server.protocol === 'https' || /^https:\/\//i.test(server.baseUrl || '');
   const foundTitle = server.hostname
     ? `Found ${server.hostname} (${server.hostPort})`
     : `Found Local Server (${server.hostPort})`;
-  const foundDesc = 'agy-babysitter detected on local network!';
+  const foundDesc = isHttps
+    ? 'agy-babysitter detected via HTTPS (connects in-app)!'
+    : 'agy-babysitter detected on local network (HTTP)!';
 
   if (localServerFoundBox) {
     localServerFoundBox.classList.remove('hidden');
@@ -246,7 +272,7 @@ let isRedirectingToLocalhost = false;
 /**
  * Rapid probe via WebSocket as a fallback if mixed content or PNA restricts HTTP fetch.
  */
-function probeLocalhostWebSocket(timeoutMs = 800) {
+function probeLocalhostWebSocket(wsUrl, timeoutMs = 800) {
   return new Promise((resolve) => {
     let settled = false;
     let ws = null;
@@ -261,7 +287,7 @@ function probeLocalhostWebSocket(timeoutMs = 800) {
     }, timeoutMs);
 
     try {
-      ws = new WebSocket(`ws://localhost:${SCAN_PORT}/ws`);
+      ws = new WebSocket(wsUrl);
       ws.onopen = () => {
         if (!settled) {
           settled = true;
@@ -295,21 +321,38 @@ function probeLocalhostWebSocket(timeoutMs = 800) {
 }
 
 /**
- * Probe localhost:SCAN_PORT via HTTP API and WebSocket fallback.
+ * Probe localhost via HTTPS (8081) first, then HTTP (8080), with WebSocket fallback.
  * @param {number} [timeoutMs]
- * @returns {Promise<{ hostPort: string, baseUrl?: string, hostname?: string|null, app: string, viaFetch?: boolean } | null>}
+ * @returns {Promise<{ hostPort: string, baseUrl?: string, protocol?: string, hostname?: string|null, app: string, viaFetch?: boolean } | null>}
  */
 export async function probeLocalhost(timeoutMs = 800) {
-  // Probe 1: HTTP API probe with CORS & Private Network Access
-  const res = await probeServer(`localhost:${SCAN_PORT}`, timeoutMs);
-  if (res && (res.hostPort === 'localhost' || res.hostPort.startsWith('localhost:'))) {
+  // Probe 1: HTTPS (8081) then HTTP (8080) API probe with CORS & Private Network Access
+  const res = await probeServer('localhost', timeoutMs);
+  if (res && isLocalhostAddress(res.baseUrl || res.hostPort)) {
     return res;
   }
 
-  // Probe 2: WebSocket probe (bypasses mixed content/CORS restrictions in Chrome)
-  const wsAlive = await probeLocalhostWebSocket(timeoutMs);
+  // Probe 2: WebSocket fallback (WSS 8081 first, then WS 8080)
+  const wssAlive = await probeLocalhostWebSocket(`wss://localhost:${HTTPS_SCAN_PORT}/ws`, timeoutMs);
+  if (wssAlive) {
+    return {
+      hostPort: `localhost:${HTTPS_SCAN_PORT}`,
+      baseUrl: `https://localhost:${HTTPS_SCAN_PORT}`,
+      protocol: 'https',
+      hostname: null,
+      app: 'agy-babysitter'
+    };
+  }
+
+  const wsAlive = await probeLocalhostWebSocket(`ws://localhost:${SCAN_PORT}/ws`, timeoutMs);
   if (wsAlive) {
-    return { hostPort: `localhost:${SCAN_PORT}`, baseUrl: `http://localhost:${SCAN_PORT}`, hostname: null, app: 'agy-babysitter' };
+    return {
+      hostPort: `localhost:${SCAN_PORT}`,
+      baseUrl: `http://localhost:${SCAN_PORT}`,
+      protocol: 'http',
+      hostname: null,
+      app: 'agy-babysitter'
+    };
   }
 
   return null;
@@ -430,11 +473,12 @@ export function initDiscoveryUI() {
       if (res) {
         connectToLocalTarget(res.baseUrl || res.hostPort, { viaFetch: res.viaFetch, sessionOnly: preferSessionOnly });
       } else {
-        // If on HTTPS, the browser strictly blocks mixed-content probing to http:// LAN IPs.
-        // Direct top-level navigation to http:// is permitted, so navigate directly.
-        if (window.location.protocol === 'https:' && (val.includes('.') || val.includes('localhost'))) {
+        // If on HTTPS and user did not explicitly request https://, HTTP probes may have been
+        // blocked by mixed-content rules; fall back to top-level navigation to http://.
+        const isExplicitHttps = /^https:\/\//i.test(val);
+        if (!isExplicitHttps && window.location.protocol === 'https:' && (val.includes('.') || val.includes('localhost'))) {
           const target = val.includes(':') || /^https?:\/\//i.test(val) ? val : `${val}:${SCAN_PORT}`;
-          showToast(`Direct probe blocked by browser HTTPS. Opening ${target}...`, 'info');
+          showToast(`HTTPS probe failed; opening HTTP ${target}...`, 'info');
           connectToLocalTarget(target, { viaFetch: false, sessionOnly: preferSessionOnly });
           return;
         }

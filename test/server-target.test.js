@@ -1,6 +1,11 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { isLocalhostTarget } from '../src/client/serverTarget.js';
+import {
+  isLocalhostTarget,
+  normalizeServerUrl,
+  getActiveServerUrl,
+  wsUrl
+} from '../src/client/serverTarget.js';
 
 const originalWindow = globalThis.window;
 const originalLocalStorage = globalThis.localStorage;
@@ -72,5 +77,23 @@ describe('isLocalhostTarget', () => {
       local: { agy_active_server_url: 'https://remote.example.com' }
     });
     assert.equal(isLocalhostTarget(), false);
+  });
+});
+
+describe('HTTPS local server targets', () => {
+  it('defaults schemeless :8081 targets to https://', () => {
+    setEnv({ origin: 'https://agy.example.com' });
+    assert.equal(normalizeServerUrl('192.168.1.106:8081'), 'https://192.168.1.106:8081');
+    assert.equal(normalizeServerUrl('cachyos-x8664.local:8081'), 'https://cachyos-x8664.local:8081');
+    assert.equal(normalizeServerUrl('192.168.1.106:8080'), 'http://192.168.1.106:8080');
+  });
+
+  it('preserves HTTPS LAN targets on HTTPS origins and builds wss:// URLs', () => {
+    setEnv({
+      origin: 'https://agy.example.com',
+      session: { agy_active_server_url: 'https://192.168.1.106:8081' }
+    });
+    assert.equal(getActiveServerUrl(), 'https://192.168.1.106:8081');
+    assert.equal(wsUrl('/ws?session=main'), 'wss://192.168.1.106:8081/ws?session=main');
   });
 });

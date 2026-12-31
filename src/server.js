@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import https from 'https';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -29,6 +30,23 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const server = http.createServer(app);
+
+let httpsServer = null;
+if (config.HTTPS_ENABLED) {
+  if (fs.existsSync(config.TLS_CERT_PATH) && fs.existsSync(config.TLS_KEY_PATH)) {
+    try {
+      const tlsOptions = {
+        cert: fs.readFileSync(config.TLS_CERT_PATH),
+        key: fs.readFileSync(config.TLS_KEY_PATH)
+      };
+      httpsServer = https.createServer(tlsOptions, app);
+    } catch (err) {
+      console.warn(`[HTTPS] Failed to load TLS certs (${config.TLS_CERT_PATH}):`, err.message);
+    }
+  } else {
+    console.log(`[HTTPS] TLS certs not found at ${config.TLS_CERT_PATH}; run 'npm run certs:regen' to enable HTTPS on port ${config.HTTPS_PORT}.`);
+  }
+}
 
 // Resolve client build directory (whether running from src/ or dist/server/)
 function findClientDir() {
@@ -109,7 +127,7 @@ app.get('{*path}', (req, res, next) => {
 });
 
 // WebSocket, Live-reload Asset Watcher, and Session Background Monitor
-const wss = setupWebSocketServer(server);
+const wss = setupWebSocketServer([server, httpsServer]);
 setupAssetWatcher(wss, clientDir);
 initSessionMonitor(wss);
 
@@ -131,6 +149,12 @@ server.listen(config.PORT, config.HOST, () => {
   console.log(`Authentication: ${isAuthEnabled() ? 'enabled' : 'disabled (set AUTH_PASSWORD in .env to enable)'}`);
 });
 
+if (httpsServer) {
+  httpsServer.listen(config.HTTPS_PORT, config.HOST, () => {
+    console.log(`agy babysitter HTTPS running at https://${config.HOST}:${config.HTTPS_PORT}`);
+  });
+}
+
 // Graceful shutdown notification
 let isShuttingDown = false;
 function handleGracefulShutdown(signal) {
@@ -141,9 +165,19 @@ function handleGracefulShutdown(signal) {
   stopAllWakelocks();
   broadcastServerRestart(wss);
   setTimeout(() => {
-    server.close(() => {
-      process.exit(0);
-    });
+    const closers = [server, httpsServer].filter(Boolean);
+    let remaining = closers.length;
+    const done = () => {
+      remaining -= 1;
+      if (remaining <= 0) process.exit(0);
+    };
+    for (const s of closers) {
+      try {
+        s.close(done);
+      } catch (e) {
+        done();
+      }
+    }
     setTimeout(() => process.exit(0), 400);
   }, 100);
 }
@@ -151,4 +185,4 @@ function handleGracefulShutdown(signal) {
 process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
 
-export { app, server, wss };
+export { app, server, httpsServer, wss };

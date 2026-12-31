@@ -1,10 +1,28 @@
 /**
  * Local Server Discovery Module for agy-babysitter
- * Scans saved IPs, mDNS hostnames, and common/custom subnets to find local servers
- * when the remote cloud tunnel is unreachable.
+ * Scans saved servers, mDNS hostnames, and common/custom subnets to find local servers
+ * when switching to local mode or when the remote cloud tunnel is unreachable.
+ *
+ * Probing upgrades to HTTPS (port 8081) first so the PWA stays in-scope without leaving
+ * the origin, then falls back to HTTP (port 8080) if HTTPS is unavailable.
  */
 
 import { getAuthHeaders } from './auth.js';
+import {
+  SCAN_PORT,
+  HTTPS_SCAN_PORT,
+  DEFAULT_LOCAL_HOSTS,
+  normalizeSavedServer,
+  buildProbeCandidates
+} from './discoveryTargets.js';
+
+export {
+  SCAN_PORT,
+  HTTPS_SCAN_PORT,
+  DEFAULT_LOCAL_HOSTS,
+  normalizeSavedServer,
+  buildProbeCandidates
+};
 
 const STORAGE_KEY_KNOWN_SERVERS = 'agy_known_local_servers';
 const STORAGE_KEY_CUSTOM_SUBNET = 'agy_custom_subnet';
@@ -19,7 +37,6 @@ const DEFAULT_SUBNETS = [
   '172.20.10'    // iOS personal hotspot
 ];
 
-export const SCAN_PORT = 8080;
 const PING_TIMEOUT_MS = 1400;
 const BATCH_SIZE = 25;
 
@@ -28,7 +45,7 @@ let abortScanController = null;
 
 /**
  * Get previously saved local servers from localStorage.
- * Returns an array of strings like ["localhost:8080", "192.168.1.150:8080", "cachyos-x8664.local:8080"]
+ * Returns an array of strings like ["https://cachyos-x8664.local:8081", "https://192.168.1.106:8081"]
  * @returns {string[]}
  */
 export function getSavedServers() {
@@ -43,14 +60,23 @@ export function getSavedServers() {
 }
 
 /**
- * Remember a discovered local server in localStorage.
- * @param {string} hostPort e.g. "192.168.1.150:8080"
+ * Remember a discovered local server in localStorage (preserving http:// / https:// scheme).
+ * @param {string} targetUrl e.g. "https://192.168.1.106:8081" or "http://192.168.1.106:8080"
  */
-export function saveDiscoveredServer(hostPort) {
-  if (!hostPort) return;
-  const servers = getSavedServers().filter((s) => s !== hostPort);
-  servers.unshift(hostPort); // Most recent first
-  // Keep up to 10 known servers
+export function saveDiscoveredServer(targetUrl) {
+  const normalized = normalizeSavedServer(targetUrl);
+  if (!normalized) return;
+
+  const withoutScheme = normalized.replace(/^https?:\/\//i, '');
+  const servers = getSavedServers().filter((s) => {
+    const existing = normalizeSavedServer(s);
+    if (existing === normalized) return false;
+    // Replace legacy schemeless entry matching the same host:port
+    if (!/^https?:\/\//i.test(existing) && existing === withoutScheme) return false;
+    return true;
+  });
+
+  servers.unshift(normalized); // Most recent first
   try {
     localStorage.setItem(STORAGE_KEY_KNOWN_SERVERS, JSON.stringify(servers.slice(0, 10)));
   } catch (e) {}
@@ -83,18 +109,32 @@ export function saveCustomSubnet(subnet) {
 }
 
 /**
- * Probes an address (host:port) to verify if it is an agy-babysitter server.
- * Uses both fetch and Image probe fallback to bypass mixed content or PNA rules where supported.
- * @param {string} hostPort
+ * Probe a single explicit origin URL (http://... or https://...).
+ * Uses fetch JSON first; for HTTP origins, falls back to an Image probe across mixed-content boundaries.
+ * @param {string} originUrl
  * @param {number} [timeoutMs]
- * @returns {Promise<{ hostPort: string, hostname?: string, app?: string } | null>}
+ * @param {{ signal?: AbortSignal, skipSave?: boolean }} [options]
+ * @returns {Promise<{ hostPort: string, baseUrl: string, protocol: string, hostname?: string|null, httpsPort?: number|null, app: string, viaFetch: boolean } | null>}
  */
-export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
-  const hasScheme = /^https?:\/\//i.test(hostPort);
-  const cleanHost = hostPort.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-  const normalized = cleanHost.includes(':') || hasScheme ? cleanHost : `${cleanHost}:${SCAN_PORT}`;
-  const baseUrl = hasScheme ? hostPort.replace(/\/+$/, '') : `http://${normalized}`;
+export async function probeOrigin(originUrl, timeoutMs = PING_TIMEOUT_MS, options = {}) {
+  let parsed;
+  try {
+    parsed = new URL(originUrl);
+  } catch (e) {
+    return null;
+  }
+
+  const baseUrl = parsed.origin;
+  const hostPort = parsed.host;
+  const isHttps = parsed.protocol === 'https:';
+
+  if (options.signal?.aborted) return null;
+
   const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  if (options.signal) {
+    options.signal.addEventListener('abort', onParentAbort, { once: true });
+  }
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   // Method 1: Try fetch JSON with CORS / Private Network Access headers
@@ -108,45 +148,90 @@ export async function probeServer(hostPort, timeoutMs = PING_TIMEOUT_MS) {
       signal: controller.signal
     });
     clearTimeout(timer);
+    if (options.signal) options.signal.removeEventListener('abort', onParentAbort);
     if (res.ok) {
       const data = await res.json().catch(() => null);
       if (data && data.app === 'agy-babysitter') {
-        saveDiscoveredServer(normalized);
-        return { hostPort: normalized, baseUrl, hostname: data.hostname, app: data.app, viaFetch: true };
+        if (!options.skipSave) {
+          saveDiscoveredServer(baseUrl);
+        }
+        return {
+          hostPort,
+          baseUrl,
+          protocol: isHttps ? 'https' : 'http',
+          hostname: data.hostname || null,
+          httpsPort: data.httpsPort ?? null,
+          app: data.app,
+          viaFetch: true
+        };
       }
     }
   } catch (e) {
-    // If fetch failed (e.g. mixed content blocked fetch or connection refused)
+    clearTimeout(timer);
+    if (options.signal) options.signal.removeEventListener('abort', onParentAbort);
   }
 
-  // Method 2: Try Image probe (often succeeds across mixed-content boundaries in mobile WebKit/Chromium)
+  // For HTTPS origins, fetch already crosses HTTPS origins without mixed-content blocking.
+  // If fetch failed, either the port isn't serving HTTPS or the cert isn't trusted.
+  if (isHttps || options.signal?.aborted || typeof Image === 'undefined') {
+    return null;
+  }
+
+  // Method 2 (HTTP only): Image probe fallback (can succeed across mixed-content boundaries)
   return new Promise((resolve) => {
     let resolved = false;
-    const imgTimer = setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        resolve(null);
-      }
-    }, timeoutMs);
+    const finish = (val) => {
+      if (resolved) return;
+      resolved = true;
+      clearTimeout(imgTimer);
+      if (options.signal) options.signal.removeEventListener('abort', onAbort);
+      resolve(val);
+    };
 
+    const onAbort = () => finish(null);
+    if (options.signal) {
+      options.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const imgTimer = setTimeout(() => finish(null), timeoutMs);
     const img = new Image();
     img.onload = () => {
-      if (!resolved) {
-        resolved = true;
-        clearTimeout(imgTimer);
-        saveDiscoveredServer(normalized);
-        resolve({ hostPort: normalized, baseUrl, hostname: null, app: 'agy-babysitter', viaFetch: false });
+      if (!options.skipSave) {
+        saveDiscoveredServer(baseUrl);
       }
+      finish({
+        hostPort,
+        baseUrl,
+        protocol: 'http',
+        hostname: null,
+        httpsPort: null,
+        app: 'agy-babysitter',
+        viaFetch: false
+      });
     };
-    img.onerror = () => {
-      if (!resolved) {
-        resolved = true;
-        clearTimeout(imgTimer);
-        resolve(null);
-      }
-    };
+    img.onerror = () => finish(null);
     img.src = `${baseUrl}/api/discovery.png?_t=${Date.now()}`;
   });
+}
+
+/**
+ * Probes an address (URL, host, or host:port) to verify if it is an agy-babysitter server.
+ * Tries HTTPS (port 8081) first, then falls back to HTTP (port 8080).
+ * @param {string} target
+ * @param {number} [timeoutMs]
+ * @param {{ signal?: AbortSignal, skipSave?: boolean }} [options]
+ * @returns {Promise<{ hostPort: string, baseUrl: string, protocol: string, hostname?: string|null, app: string, viaFetch: boolean } | null>}
+ */
+export async function probeServer(target, timeoutMs = PING_TIMEOUT_MS, options = {}) {
+  const candidates = buildProbeCandidates(target);
+  for (const candidate of candidates) {
+    if (options.signal?.aborted) return null;
+    const res = await probeOrigin(candidate, timeoutMs, options);
+    if (res) {
+      return res;
+    }
+  }
+  return null;
 }
 
 /**
@@ -162,13 +247,13 @@ export function cancelScan() {
 
 /**
  * Scans a range of IPs or addresses with progress callbacks.
- * First checks known servers, then mDNS hostname candidates, then the specified subnets.
+ * Always probes HTTPS (port 8081) first, falling back to HTTP (port 8080).
  *
  * @param {Object} options
  * @param {string[]} [options.subnets] Subnet prefixes, e.g. ['192.168.1']
- * @param {string[]} [options.directTargets] Specific hosts or IPs to probe first
+ * @param {string[]} [options.directTargets] Specific hosts, URLs, or IPs to probe first
  * @param {(statusText: string, currentTarget?: string) => void} [options.onProgress]
- * @returns {Promise<{ hostPort: string, hostname?: string } | null>}
+ * @returns {Promise<{ hostPort: string, baseUrl: string, protocol: string, hostname?: string|null } | null>}
  */
 export async function runLocalScan(options = {}) {
   if (isScanningActive) {
@@ -182,24 +267,59 @@ export async function runLocalScan(options = {}) {
   const onProgress = options.onProgress || (() => {});
 
   try {
-    // Phase 1: Check known servers from localStorage, loopback targets, and local mDNS hostnames
-    const directTargets = [
+    // Phase 1: Check known servers from localStorage, loopback, and default local hosts.
+    // Probe all HTTPS candidates first (in parallel), then fall back to HTTP candidates.
+    const rawDirectTargets = [
       ...(options.directTargets || []),
-      `localhost:${SCAN_PORT}`,
+      'localhost',
       ...getSavedServers(),
-      `cachyos-x8664.local:${SCAN_PORT}`, // System hostname mDNS candidate
-      `cachyos.local:${SCAN_PORT}`
+      ...DEFAULT_LOCAL_HOSTS
     ];
 
-    const uniqueTargets = [...new Set(directTargets.filter(Boolean))];
+    const httpsCandidates = [];
+    const httpCandidates = [];
+    const seenHttps = new Set();
+    const seenHttp = new Set();
 
-    for (const target of uniqueTargets) {
+    for (const target of rawDirectTargets) {
+      for (const candidate of buildProbeCandidates(target)) {
+        if (candidate.startsWith('https://')) {
+          if (!seenHttps.has(candidate)) {
+            seenHttps.add(candidate);
+            httpsCandidates.push(candidate);
+          }
+        } else if (candidate.startsWith('http://')) {
+          if (!seenHttp.has(candidate)) {
+            seenHttp.add(candidate);
+            httpCandidates.push(candidate);
+          }
+        }
+      }
+    }
+
+    if (httpsCandidates.length > 0) {
       if (signal.aborted) return null;
-      onProgress(`Checking server: ${target}...`, target);
-      const res = await probeServer(target, 1000);
-      if (res) {
+      onProgress('Checking known servers (HTTPS)...', httpsCandidates[0]);
+      const httpsResults = await Promise.all(
+        httpsCandidates.map((origin) => probeOrigin(origin, 1200, { signal }))
+      );
+      const httpsFound = httpsResults.find(Boolean);
+      if (httpsFound) {
         isScanningActive = false;
-        return res;
+        return httpsFound;
+      }
+    }
+
+    if (httpCandidates.length > 0) {
+      if (signal.aborted) return null;
+      onProgress('Checking known servers (HTTP fallback)...', httpCandidates[0]);
+      const httpResults = await Promise.all(
+        httpCandidates.map((origin) => probeOrigin(origin, 1000, { signal }))
+      );
+      const httpFound = httpResults.find(Boolean);
+      if (httpFound) {
+        isScanningActive = false;
+        return httpFound;
       }
     }
 
@@ -214,30 +334,36 @@ export async function runLocalScan(options = {}) {
       }
     }
 
-    // Phase 3: Scan subnets in parallel batches
+    // Phase 3: Scan each subnet over HTTPS (8081) first, then fall back to HTTP (8080)
+    const scanPasses = [
+      { scheme: 'https', port: HTTPS_SCAN_PORT, label: 'HTTPS' },
+      { scheme: 'http', port: SCAN_PORT, label: 'HTTP' }
+    ];
+
     for (const subnet of subnetsToScan) {
-      if (signal.aborted) return null;
-      onProgress(`Scanning ${subnet}.* network...`, `${subnet}.*`);
-
-      // Generate all 254 IP addresses for this /24 subnet (.1 to .254)
-      const ipList = [];
-      for (let i = 1; i <= 254; i++) {
-        ipList.push(`${subnet}.${i}:${SCAN_PORT}`);
-      }
-
-      // Scan in concurrent batches
-      for (let i = 0; i < ipList.length; i += BATCH_SIZE) {
+      for (const pass of scanPasses) {
         if (signal.aborted) return null;
-        const batch = ipList.slice(i, i + BATCH_SIZE);
-        onProgress(`Scanning ${subnet}.${i + 1}-${Math.min(i + BATCH_SIZE, 254)}...`);
+        onProgress(`Scanning ${subnet}.* (${pass.label})...`, `${subnet}.*`);
 
-        const probePromises = batch.map((target) => probeServer(target, PING_TIMEOUT_MS));
-        const results = await Promise.all(probePromises);
+        const originList = [];
+        for (let i = 1; i <= 254; i++) {
+          originList.push(`${pass.scheme}://${subnet}.${i}:${pass.port}`);
+        }
 
-        const found = results.find(Boolean);
-        if (found) {
-          isScanningActive = false;
-          return found;
+        for (let i = 0; i < originList.length; i += BATCH_SIZE) {
+          if (signal.aborted) return null;
+          const batch = originList.slice(i, i + BATCH_SIZE);
+          onProgress(`Scanning ${subnet}.${i + 1}-${Math.min(i + BATCH_SIZE, 254)} (${pass.label})...`);
+
+          const results = await Promise.all(
+            batch.map((origin) => probeOrigin(origin, PING_TIMEOUT_MS, { signal }))
+          );
+
+          const found = results.find(Boolean);
+          if (found) {
+            isScanningActive = false;
+            return found;
+          }
         }
       }
     }

@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'fs';
 import os from 'os';
 import config from '../config.js';
 
@@ -46,11 +47,14 @@ router.options('/discovery.png', (req, res) => {
  */
 router.get('/discovery', (req, res) => {
   setDiscoveryHeaders(req, res);
+  const hasTlsCerts = config.HTTPS_ENABLED && fs.existsSync(config.TLS_CERT_PATH) && fs.existsSync(config.TLS_KEY_PATH);
   res.json({
     app: 'agy-babysitter',
     version: '1.0.0',
     hostname: os.hostname(),
     port: config.PORT,
+    httpsPort: hasTlsCerts ? config.HTTPS_PORT : null,
+    protocol: req.socket?.encrypted ? 'https' : 'http',
     platform: process.platform,
     time: Date.now()
   });
